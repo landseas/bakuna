@@ -88,7 +88,7 @@ export default function ProfilePage() {
 
       <div className="mx-auto max-w-3xl">
 
-        <Link href="/dashboard" className="text-sm font-semibold text-teal-700 hover:underline">
+        <Link href="/dashboard" className="text-sm font-semibold text-amber-500 hover:underline">
           ← Back to Dashboard
         </Link>
 
@@ -99,7 +99,7 @@ export default function ProfilePage() {
               Account Settings
             </p>
 
-            <h1 className="mt-2 text-3xl font-extrabold text-slate-900">
+            <h1 className="mt-2 text-3xl font-extrabold text-amber-500">
               My Personal Profile
             </h1>
 
@@ -124,48 +124,48 @@ export default function ProfilePage() {
           </div>
 
           <section className="mt-8">
-            <h3 className="mb-5 text-lg font-bold text-slate-900">
+            <h3 className="mb-5 text-lg font-bold text-amber-500">
               Personal Information
             </h3>
 
             <dl className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl bg-slate-50 p-4">
-                <dt className="text-sm text-slate-500">Full Name</dt>
+                <dt className="text-sm text-teal-700">Full Name</dt>
                 <dd className="mt-1 font-semibold text-slate-800">
                   {fullName || "Not provided"}
                 </dd>
               </div>
 
               <div className="rounded-xl bg-slate-50 p-4">
-                <dt className="text-sm text-slate-500">Email Address</dt>
+                <dt className="text-sm text-teal-700">Email Address</dt>
                 <dd className="mt-1 break-all font-semibold text-slate-800">
                   {email || "Not provided"}
                 </dd>
               </div>
 
               <div className="rounded-xl bg-slate-50 p-4">
-                <dt className="text-sm text-slate-500">Date of Birth</dt>
+                <dt className="text-sm text-teal-700">Date of Birth</dt>
                 <dd className="mt-1 font-semibold text-slate-800">
                   {dateOfBirth || "Not provided"}
                 </dd>
               </div>
 
               <div className="rounded-xl bg-slate-50 p-4">
-                <dt className="text-sm text-slate-500">Sex</dt>
+                <dt className="text-sm text-teal-700">Sex</dt>
                 <dd className="mt-1 font-semibold text-slate-800">
                   {sex || "Not provided"}
                 </dd>
               </div>
 
               <div className="rounded-xl bg-slate-50 p-4">
-                <dt className="text-sm text-slate-500">Contact Number</dt>
+                <dt className="text-sm text-teal-700">Contact Number</dt>
                 <dd className="mt-1 font-semibold text-slate-800">
                   {contactNumber || "Not provided"}
                 </dd>
               </div>
 
               <div className="rounded-xl bg-slate-50 p-4">
-                <dt className="text-sm text-slate-500">Residential Address</dt>
+                <dt className="text-sm text-teal-700">Residential Address</dt>
                 <dd className="mt-1 break-words whitespace-pre-wrap font-semibold text-slate-800">
                   {address || "Not provided"}
                 </dd>

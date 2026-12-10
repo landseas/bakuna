@@ -18,7 +18,7 @@ type VaccinationRecord = {
   batch_number: string | null;
   vaccines: {
     name: string;
-  } | null;
+  }[] | null;
 };
 
 type Appointment = {
@@ -28,11 +28,11 @@ type Appointment = {
   status: "pending" | "approved" | "completed" | "cancelled" | "rejected";
   vaccines: {
     name: string;
-  } | null;
+  }[] | null;
   health_centers: {
     name: string;
     address: string;
-  } | null;
+  }[] | null;
 };
 
 type AppointmentFilter = "all" | Appointment["status"];
@@ -485,7 +485,7 @@ export default function DashboardPage() {
                   className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm"
                 >
                   <h3 className="font-bold text-slate-900">
-                    {record.vaccines?.name ?? "Unknown Vaccine"}
+                    {record.vaccines?.[0]?.name ?? "Unknown Vaccine"}
                   </h3>
 
                   <div className="mt-3 grid gap-2 text-sm text-slate-500 sm:grid-cols-2">
@@ -603,11 +603,11 @@ export default function DashboardPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="text-lg font-bold text-slate-900">
-                        {appointment.vaccines?.name ?? "Unknown Vaccine"}
+                        {appointment.vaccines?.[0]?.name ?? "Unknown Vaccine"}
                       </h3>
 
                       <p className="mt-1 text-sm text-slate-500">
-                        {appointment.health_centers?.name ??
+                        {appointment.health_centers?.[0]?.name ??
                           "Unknown Health Center"}
                       </p>
                     </div>
@@ -645,7 +645,7 @@ export default function DashboardPage() {
                         Health Center Address
                       </p>
                       <p className="mt-1">
-                        {appointment.health_centers?.address ??
+                        {appointment.health_centers?.[0]?.address ??
                           "Address not available"}
                       </p>
                     </div>

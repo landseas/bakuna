@@ -17,8 +17,8 @@ type Appointment = {
   appointment_time: string;
   status: "pending" | "approved" | "completed" | "cancelled" | "rejected";
   patients: { full_name: string } | null;
-  vaccines: { name: string } | null;
-  health_centers: { name: string } | null;
+  vaccines: { name: string }[] | null;
+  health_centers: { name: string }[] | null;
 };
 
 export default function StaffDashboard() {
@@ -404,11 +404,11 @@ export default function StaffDashboard() {
                       </h4>
 
                       <p className="mt-1 text-sm text-teal-700">
-                        {appointment.vaccines?.name ?? "Unknown Vaccine"}
+                        {appointment.vaccines?.[0]?.name ?? "Unknown Vaccine"}
                       </p>
 
                       <p className="mt-2 text-sm text-slate-500">
-                        {appointment.health_centers?.name ?? "Health Center"}
+                        {appointment.health_centers?.[0]?.name ?? "Health Center"}
                       </p>
 
                       <p className="mt-2 text-sm text-slate-600">

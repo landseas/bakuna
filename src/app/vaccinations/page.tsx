@@ -23,7 +23,7 @@ type VaccinationRecord = {
   vaccines: {
     vaccine_name: string;
     target_disease: string | null;
-  } | null;
+  }[] | null;
 };
 
 export default function VaccinationsPage() {
@@ -104,7 +104,7 @@ export default function VaccinationsPage() {
         setError(recordsError.message);
         setRecords([]);
       } else {
-        setRecords((data ?? []) as unknown as VaccinationRecord[]);
+        setRecords(data ?? []);
       }
 
       setRecordsLoading(false);
@@ -194,7 +194,7 @@ export default function VaccinationsPage() {
             </select>
           ) : (
             <div className="text-sm text-slate-600">
-              You don't have a patient profile yet.{" "}
+              You don&apos;t have a patient profile yet.{" "}
               <Link
                 href="/patients"
                 className="font-semibold text-teal-700 hover:underline"
@@ -300,10 +300,12 @@ export default function VaccinationsPage() {
                     <tr key={record.id}>
                       <td className="px-5 py-4">
                         <p className="font-semibold text-slate-800">
-                          {record.vaccines?.vaccine_name || "Unknown vaccine"}
+                          {record.vaccines?.[0]?.vaccine_name ||
+                            "Unknown vaccine"}
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                          {record.vaccines?.target_disease || "No description"}
+                          {record.vaccines?.[0]?.target_disease ||
+                            "No description"}
                         </p>
                       </td>
 
