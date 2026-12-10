@@ -148,9 +148,6 @@ export default function BookAppointmentPage() {
     healthCenters,
     searchedLocation
   ).sort((first, second) => first.distanceKm - second.distanceKm);
-  const bookableNearbyCenters = nearbyCenters.filter(
-    ({ center }) => center.canBookOnline
-  );
   const availableVaccines = selectedCenter
     ? healthCenters.find((center) => center.id === selectedCenter)
         ?.mockVaccines ?? []
@@ -204,7 +201,7 @@ export default function BookAppointmentPage() {
 
         // Load the patient record before optional catalog data so a catalog
         // failure cannot leave the appointment form without its patient ID.
-        const { data: patient, error: patientError } = await supabase
+        const { data: existingPatient, error: patientError } = await supabase
           .from("patients")
           .select("id")
           .eq("user_id", user.id)
@@ -214,13 +211,65 @@ export default function BookAppointmentPage() {
           throw new Error("Unable to load your patient profile.");
         }
 
-        if (!patient) {
-          throw new Error(
-            "Your patient record could not be found. Please contact your health center."
-          );
+        let patientId = existingPatient?.id;
+
+        if (!patientId) {
+          const metadata = user.user_metadata;
+          const fullName =
+            typeof metadata.full_name === "string"
+              ? metadata.full_name.trim()
+              : "";
+          const dateOfBirth =
+            typeof metadata.date_of_birth === "string"
+              ? metadata.date_of_birth
+              : "";
+          const sex = typeof metadata.sex === "string" ? metadata.sex : "";
+
+          if (!fullName || !dateOfBirth || !sex) {
+            throw new Error(
+              "Your account is missing the details needed to create a patient record. Update your profile or contact your health center."
+            );
+          }
+
+          const { data: createdPatient, error: createPatientError } =
+            await supabase
+              .from("patients")
+              .insert({
+                user_id: user.id,
+                full_name: fullName,
+                date_of_birth: dateOfBirth,
+                sex,
+              })
+              .select("id")
+              .single();
+
+          if (createPatientError) {
+            const { data: patientAfterInsert, error: retryPatientError } =
+              await supabase
+                .from("patients")
+                .select("id")
+                .eq("user_id", user.id)
+                .maybeSingle();
+
+            if (retryPatientError) {
+              throw new Error(
+                `Unable to create your patient record: ${retryPatientError.message}`
+              );
+            }
+
+            if (!patientAfterInsert) {
+              throw new Error(
+                `Unable to create your patient record: ${createPatientError.message}`
+              );
+            }
+
+            patientId = patientAfterInsert.id;
+          } else {
+            patientId = createdPatient.id;
+          }
         }
 
-        setPatientId(patient.id);
+        setPatientId(patientId);
 
         // Load available vaccines and health centers.
         const [vaccineResult, centerResult] = await Promise.all([
@@ -288,13 +337,6 @@ export default function BookAppointmentPage() {
     setErrorMessage("");
     setSuccessMessage("");
 
-    if (!patientId) {
-      setErrorMessage(
-        "No patient record is linked to your account. Refresh the page, or contact your health center if this continues."
-      );
-      return;
-    }
-
     if (
       !selectedVaccine ||
       !selectedCenter ||
@@ -305,11 +347,12 @@ export default function BookAppointmentPage() {
       return;
     }
 
-    if (
-      !bookableNearbyCenters.some(({ center }) => center.id === selectedCenter)
-    ) {
+    const center = healthCenters.find(
+      (healthCenter) => healthCenter.id === selectedCenter
+    );
+    if (!center) {
       setErrorMessage(
-        "This locator center must be registered in Supabase before it can accept online appointment requests."
+        "Please choose a health center from the nearby results."
       );
       return;
     }
@@ -321,15 +364,26 @@ export default function BookAppointmentPage() {
       return;
     }
 
-    if (selectedVaccine.startsWith("mock-")) {
-      setErrorMessage(
-        "Mock vaccine options are for display only and cannot be booked."
-      );
+    if (selectedDate < getLocalDate()) {
+      setErrorMessage("Please select today or a future date.");
       return;
     }
 
-    if (selectedDate < getLocalDate()) {
-      setErrorMessage("Please select today or a future date.");
+    if (!center.canBookOnline || selectedVaccine.startsWith("mock-")) {
+      setSuccessMessage(
+        "Demo request submitted. This mockup does not save a real appointment."
+      );
+      setSelectedVaccine("");
+      setSelectedDate("");
+      setSelectedTime("");
+      setNotes("");
+      return;
+    }
+
+    if (!patientId) {
+      setErrorMessage(
+        "No patient record is linked to your account. Refresh the page, or contact your health center if this continues."
+      );
       return;
     }
 
