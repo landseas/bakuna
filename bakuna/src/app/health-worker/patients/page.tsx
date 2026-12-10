@@ -18,6 +18,33 @@ type Patient = {
   sex: string | null;
 };
 
+type VaccinationRecord = {
+  id: string;
+  patient_id: string;
+  vaccine_id: string;
+  health_center_id: string;
+  dose_number: number;
+  date_administered: string;
+  batch_number: string | null;
+  notes: string | null;
+};
+
+type Appointment = {
+  id: string;
+  patient_id: string;
+  vaccine_id: string;
+  health_center_id: string;
+  appointment_date: string;
+  appointment_time: string;
+  status: string;
+  notes: string | null;
+};
+
+type Lookup = {
+  id: string;
+  name: string;
+};
+
 export default function PatientManagementPage() {
   const router = useRouter();
 
@@ -29,10 +56,22 @@ export default function PatientManagementPage() {
   const [workerName, setWorkerName] = useState("");
   const [healthCenterName, setHealthCenterName] = useState("");
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [vaccinationHistory, setVaccinationHistory] =
+    useState<VaccinationRecord[]>([]);
+  const [appointmentHistory, setAppointmentHistory] =
+    useState<Appointment[]>([]);
 
-  // LOAD PATIENTS
+  const [vaccineNames, setVaccineNames] =
+    useState<Record<string, string>>({});
+  const [centerNames, setCenterNames] =
+    useState<Record<string, string>>({});
+
+  const [loading, setLoading] = useState(true);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [detailsError, setDetailsError] = useState("");
+
+  // LOAD PATIENTS AND STAFF INFORMATION
   useEffect(() => {
     let cancelled = false;
 
@@ -94,7 +133,7 @@ export default function PatientManagementPage() {
           const { data: center, error: centerError } =
             await supabase
               .from("health_centers")
-              .select("name")
+              .select("id, name")
               .eq("id", profile.health_center_id)
               .single();
 
@@ -105,7 +144,7 @@ export default function PatientManagementPage() {
           }
         }
 
-        // 5. Retrieve patients using EXISTING columns only
+        // 5. Retrieve authorized patients
         let query = supabase
           .from("patients")
           .select(`
@@ -121,8 +160,6 @@ export default function PatientManagementPage() {
           `)
           .order("full_name", { ascending: true });
 
-        // Healthcare workers only access their assigned center.
-        // Supabase RLS also enforces database-level permissions.
         if (profile.role === "health_worker") {
           query = query.eq(
             "health_center_id",
@@ -132,14 +169,44 @@ export default function PatientManagementPage() {
 
         const { data, error: patientError } = await query;
 
-        if (patientError) {
-          throw new Error(
-            `Unable to retrieve patients: ${patientError.message}`
-          );
-        }
+        if (patientError) throw patientError;
+
+        // 6. Retrieve vaccine names
+        const { data: vaccines, error: vaccineError } =
+          await supabase
+            .from("vaccines")
+            .select("id, name");
+
+        if (vaccineError) throw vaccineError;
+
+        // 7. Retrieve health center names
+        const { data: centers, error: centersError } =
+          await supabase
+            .from("health_centers")
+            .select("id, name");
+
+        if (centersError) throw centersError;
 
         if (!cancelled) {
           setPatients((data ?? []) as Patient[]);
+
+          setVaccineNames(
+            Object.fromEntries(
+              (vaccines ?? []).map((v: Lookup) => [
+                v.id,
+                v.name,
+              ])
+            )
+          );
+
+          setCenterNames(
+            Object.fromEntries(
+              (centers ?? []).map((c: Lookup) => [
+                c.id,
+                c.name,
+              ])
+            )
+          );
         }
 
       } catch (err) {
@@ -191,6 +258,75 @@ export default function PatientManagementPage() {
         year: "numeric",
       }
     );
+  }
+
+  // VIEW PATIENT DETAILS AND HISTORY
+  async function openPatientDetails(patient: Patient) {
+    setSelectedPatient(patient);
+    setVaccinationHistory([]);
+    setAppointmentHistory([]);
+    setDetailsError("");
+    setDetailsLoading(true);
+
+    try {
+      const supabase = createClient();
+
+      // Retrieve patient's vaccination history
+      const {
+        data: vaccinationData,
+        error: vaccinationError,
+      } = await supabase
+        .from("vaccination_records")
+        .select(`
+          id,
+          patient_id,
+          vaccine_id,
+          health_center_id,
+          dose_number,
+          date_administered,
+          batch_number,
+          notes
+        `)
+        .eq("patient_id", patient.id)
+        .order("date_administered", { ascending: false });
+
+      if (vaccinationError) throw vaccinationError;
+
+      // Retrieve patient's appointment history
+      const {
+        data: appointmentData,
+        error: appointmentError,
+      } = await supabase
+        .from("appointments")
+        .select(`
+          id,
+          patient_id,
+          vaccine_id,
+          health_center_id,
+          appointment_date,
+          appointment_time,
+          status,
+          notes
+        `)
+        .eq("patient_id", patient.id)
+        .order("appointment_date", { ascending: false });
+
+      if (appointmentError) throw appointmentError;
+
+      setVaccinationHistory(vaccinationData ?? []);
+      setAppointmentHistory(appointmentData ?? []);
+
+    } catch (err) {
+      console.error("Patient history error:", err);
+
+      setDetailsError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load patient history."
+      );
+    } finally {
+      setDetailsLoading(false);
+    }
   }
 
   // LOADING SCREEN
@@ -249,7 +385,8 @@ export default function PatientManagementPage() {
           </h1>
 
           <p className="mt-3 text-slate-500">
-            Search and view patient information registered in BakuNa!.
+            Search and view patient information, vaccination history,
+            and appointment records.
           </p>
 
           {healthCenterName && (
@@ -367,7 +504,7 @@ export default function PatientManagementPage() {
 
                     <td className="px-5 py-4">
                       <button
-                        onClick={() => setSelectedPatient(patient)}
+                        onClick={() => openPatientDetails(patient)}
                         className="font-semibold text-teal-700 hover:underline"
                       >
                         View Details →
@@ -393,13 +530,23 @@ export default function PatientManagementPage() {
           </div>
         </section>
 
-        {/* PATIENT DETAILS */}
+        {/* PATIENT DETAILS MODAL */}
         {selectedPatient && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+            onClick={() => {
+              if (!detailsLoading) setSelectedPatient(null);
+            }}
+          >
 
-            <div className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-xl">
+            <div
+              className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-7 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
 
+              {/* MODAL HEADER */}
               <div className="flex items-start justify-between">
+
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest text-teal-700">
                     Patient Information
@@ -408,6 +555,10 @@ export default function PatientManagementPage() {
                   <h2 className="mt-2 text-2xl font-extrabold">
                     {selectedPatient.full_name}
                   </h2>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    Patient ID: {selectedPatient.patient_id || selectedPatient.id}
+                  </p>
                 </div>
 
                 <button
@@ -417,59 +568,273 @@ export default function PatientManagementPage() {
                 >
                   ×
                 </button>
-              </div>
-
-              <div className="mt-6 space-y-4 text-sm">
-
-                <div>
-                  <p className="text-slate-500">Patient ID</p>
-                  <p className="mt-1 break-all font-medium">
-                    {selectedPatient.patient_id || selectedPatient.id}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-slate-500">Date of Birth</p>
-                  <p className="mt-1 font-medium">
-                    {formatDate(selectedPatient.date_of_birth)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-slate-500">Sex</p>
-                  <p className="mt-1 font-medium">
-                    {selectedPatient.sex || "Not provided"}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-slate-500">Contact Number</p>
-                  <p className="mt-1 font-medium">
-                    {selectedPatient.contact_number || "Not provided"}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-slate-500">Address</p>
-                  <p className="mt-1 font-medium">
-                    {selectedPatient.address || "Not provided"}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-slate-500">Health Center</p>
-                  <p className="mt-1 font-medium">
-                    {healthCenterName || "Not assigned"}
-                  </p>
-                </div>
 
               </div>
 
+              {/* PERSONAL INFORMATION */}
+              <section className="mt-7">
+
+                <h3 className="text-lg font-bold text-slate-900">
+                  Personal Information
+                </h3>
+
+                <div className="mt-4 grid gap-4 rounded-2xl bg-slate-50 p-5 sm:grid-cols-2">
+
+                  <div>
+                    <p className="text-xs text-slate-500">Full Name</p>
+                    <p className="mt-1 font-semibold">
+                      {selectedPatient.full_name}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500">Date of Birth</p>
+                    <p className="mt-1 font-semibold">
+                      {formatDate(selectedPatient.date_of_birth)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500">Sex</p>
+                    <p className="mt-1 font-semibold">
+                      {selectedPatient.sex || "Not provided"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500">Contact Number</p>
+                    <p className="mt-1 font-semibold">
+                      {selectedPatient.contact_number || "Not provided"}
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <p className="text-xs text-slate-500">Address</p>
+                    <p className="mt-1 font-semibold">
+                      {selectedPatient.address || "Not provided"}
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <p className="text-xs text-slate-500">Health Center</p>
+                    <p className="mt-1 font-semibold">
+                      {selectedPatient.health_center_id
+                        ? centerNames[selectedPatient.health_center_id] || "Not available"
+                        : "Not assigned"}
+                    </p>
+                  </div>
+
+                </div>
+              </section>
+
+              {detailsLoading ? (
+                <div className="py-12 text-center text-sm font-semibold text-teal-700">
+                  Loading vaccination and appointment history...
+                </div>
+              ) : (
+                <>
+                  {/* DETAIL ERROR */}
+                  {detailsError && (
+                    <div
+                      role="alert"
+                      className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-700"
+                    >
+                      {detailsError}
+                    </div>
+                  )}
+
+                  {/* VACCINATION HISTORY */}
+                  <section className="mt-9">
+
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-lg font-bold text-slate-900">
+                        Vaccination History
+                      </h3>
+
+                      <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
+                        {vaccinationHistory.length} records
+                      </span>
+                    </div>
+
+                    <div className="mt-4 space-y-3">
+
+                      {vaccinationHistory.map((record) => (
+                        <div
+                          key={record.id}
+                          className="rounded-2xl border border-slate-100 p-5"
+                        >
+
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+
+                            <div>
+                              <h4 className="font-bold text-slate-900">
+                                {vaccineNames[record.vaccine_id] || "Unknown vaccine"}
+                              </h4>
+
+                              <p className="mt-1 text-sm text-slate-500">
+                                Dose {record.dose_number}
+                              </p>
+                            </div>
+
+                            <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+                              Administered
+                            </span>
+
+                          </div>
+
+                          <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Date Administered
+                              </p>
+                              <p className="mt-1 font-medium">
+                                {formatDate(record.date_administered)}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Health Center
+                              </p>
+                              <p className="mt-1 font-medium">
+                                {centerNames[record.health_center_id] || "Not available"}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Batch Number
+                              </p>
+                              <p className="mt-1 font-medium">
+                                {record.batch_number || "Not provided"}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Notes
+                              </p>
+                              <p className="mt-1 font-medium">
+                                {record.notes || "No additional notes"}
+                              </p>
+                            </div>
+
+                          </div>
+
+                        </div>
+                      ))}
+
+                      {vaccinationHistory.length === 0 && (
+                        <div className="rounded-2xl bg-slate-50 p-7 text-center text-sm text-slate-500">
+                          No vaccination records found for this patient.
+                        </div>
+                      )}
+
+                    </div>
+                  </section>
+
+                  {/* APPOINTMENT HISTORY */}
+                  <section className="mt-9">
+
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-lg font-bold text-slate-900">
+                        Appointment History
+                      </h3>
+
+                      <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                        {appointmentHistory.length} appointments
+                      </span>
+                    </div>
+
+                    <div className="mt-4 space-y-3">
+
+                      {appointmentHistory.map((appointment) => (
+                        <div
+                          key={appointment.id}
+                          className="rounded-2xl border border-slate-100 p-5"
+                        >
+
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+
+                            <div>
+                              <h4 className="font-bold text-slate-900">
+                                {vaccineNames[appointment.vaccine_id] || "Unknown vaccine"}
+                              </h4>
+
+                              <p className="mt-1 text-sm text-slate-500">
+                                {formatDate(appointment.appointment_date)}
+                              </p>
+                            </div>
+
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+                                appointment.status.toLowerCase() === "confirmed"
+                                  ? "bg-blue-50 text-blue-700"
+                                  : appointment.status.toLowerCase() === "completed"
+                                  ? "bg-green-50 text-green-700"
+                                  : appointment.status.toLowerCase() === "cancelled"
+                                  ? "bg-red-50 text-red-700"
+                                  : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              {appointment.status}
+                            </span>
+
+                          </div>
+
+                          <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Appointment Time
+                              </p>
+                              <p className="mt-1 font-medium">
+                                {appointment.appointment_time}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-xs text-slate-500">
+                                Health Center
+                              </p>
+                              <p className="mt-1 font-medium">
+                                {centerNames[appointment.health_center_id] || "Not available"}
+                              </p>
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <p className="text-xs text-slate-500">
+                                Notes
+                              </p>
+                              <p className="mt-1 font-medium">
+                                {appointment.notes || "No additional notes"}
+                              </p>
+                            </div>
+
+                          </div>
+
+                        </div>
+                      ))}
+
+                      {appointmentHistory.length === 0 && (
+                        <div className="rounded-2xl bg-slate-50 p-7 text-center text-sm text-slate-500">
+                          No appointment history found for this patient.
+                        </div>
+                      )}
+
+                    </div>
+                  </section>
+                </>
+              )}
+
+              {/* CLOSE BUTTON */}
               <button
                 onClick={() => setSelectedPatient(null)}
-                className="mt-7 w-full rounded-full bg-teal-700 py-3 font-bold text-white hover:bg-teal-800"
+                disabled={detailsLoading}
+                className="mt-8 w-full rounded-full bg-teal-700 py-3 font-bold text-white transition hover:bg-teal-800 disabled:opacity-50"
               >
-                Close
+                Close Patient Details
               </button>
 
             </div>
