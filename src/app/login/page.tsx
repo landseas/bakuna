@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandName from "@/app/components/brand-name";
+import BrandLogo from "@/app/components/brand-logo";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -92,9 +93,10 @@ export default function LoginPage() {
           </Link>
           <Link
             href="/"
-            className="text-3xl font-extrabold tracking-tight text-teal-700"
+            aria-label="bakUna! home"
+            className="inline-flex items-center"
           >
-            <BrandName />
+            <BrandLogo className="h-auto w-32 sm:w-36" />
           </Link>
         </div>
 

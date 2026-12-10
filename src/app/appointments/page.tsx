@@ -5,7 +5,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandName from "@/app/components/brand-name";
+import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
+import {
+  findIloiloCoordinates,
+  normalizeLocation,
+} from "@/lib/iloilo-location";
+import {
+  findNearbyHealthCenters,
+  iloiloCityHealthCenters,
+  MAX_SEARCH_DISTANCE_KM,
+  type HealthCenter,
+} from "@/lib/health-centers";
 
 type Vaccine = {
   id: string;
@@ -15,14 +26,8 @@ type Vaccine = {
   total_doses: number;
 };
 
-type HealthCenter = {
-  id: string;
-  name: string;
-  address: string;
-  municipality: string | null;
-  province: string | null;
-  contact_number: string | null;
-  operating_hours: string | null;
+type AppointmentHealthCenter = HealthCenter & {
+  canBookOnline: boolean;
 };
 
 function getLocalDate() {
@@ -32,6 +37,25 @@ function getLocalDate() {
   const day = String(today.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
+}
+
+function getSampleAvailableVaccines(
+  healthCenterId: string,
+  healthCenters: HealthCenter[],
+  vaccines: Vaccine[]
+) {
+  const centerIndex = healthCenters.findIndex(
+    (center) => center.id === healthCenterId
+  );
+  if (centerIndex < 0 || vaccines.length === 0) return [];
+
+  const availableVaccines = vaccines.filter(
+    (_, vaccineIndex) => (vaccineIndex + centerIndex) % 2 === 0
+  );
+
+  return availableVaccines.length > 0
+    ? availableVaccines
+    : [vaccines[centerIndex % vaccines.length]];
 }
 
 export default function BookAppointmentPage() {
@@ -47,15 +71,31 @@ export default function BookAppointmentPage() {
   const [patientId, setPatientId] = useState("");
 
   const [vaccines, setVaccines] = useState<Vaccine[]>([]);
-  const [healthCenters, setHealthCenters] = useState<HealthCenter[]>([]);
+  const [healthCenters, setHealthCenters] = useState<
+    AppointmentHealthCenter[]
+  >([]);
 
   const [selectedVaccine, setSelectedVaccine] = useState("");
   const [selectedCenter, setSelectedCenter] = useState("");
+  const [homeAddress, setHomeAddress] = useState("");
+  const [locationQuery, setLocationQuery] = useState("");
+  const [searchedLocation, setSearchedLocation] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [notes, setNotes] = useState("");
 
   const [today, setToday] = useState("");
+  const searchCoordinates = findIloiloCoordinates(searchedLocation);
+  const nearbyCenters = findNearbyHealthCenters(
+    healthCenters,
+    searchedLocation
+  ).sort((first, second) => first.distanceKm - second.distanceKm);
+  const bookableNearbyCenters = nearbyCenters.filter(
+    ({ center }) => center.canBookOnline
+  );
+  const availableVaccines = selectedCenter
+    ? getSampleAvailableVaccines(selectedCenter, healthCenters, vaccines)
+    : [];
 
   useEffect(() => {
     setToday(getLocalDate());
@@ -72,6 +112,14 @@ export default function BookAppointmentPage() {
           return;
         }
 
+        const savedAddress =
+          typeof user.user_metadata.address === "string"
+            ? user.user_metadata.address
+            : "";
+        setHomeAddress(savedAddress);
+        setLocationQuery(savedAddress);
+        setSearchedLocation(savedAddress);
+
         // Get the user's account type.
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
@@ -87,25 +135,6 @@ export default function BookAppointmentPage() {
           setIsParent(true);
           return;
         }
-
-        // Get the patient's record connected to this account.
-        const { data: patient, error: patientError } = await supabase
-          .from("patients")
-          .select("id")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (patientError) {
-          throw new Error("Unable to load your patient profile.");
-        }
-
-        if (!patient) {
-          throw new Error(
-            "Your patient record could not be found. Please contact your health center."
-          );
-        }
-
-        setPatientId(patient.id);
 
         // Load available vaccines and health centers.
         const [vaccineResult, centerResult] = await Promise.all([
@@ -132,8 +161,41 @@ export default function BookAppointmentPage() {
           throw new Error("Unable to load the health center list.");
         }
 
+        const registeredCenters = centerResult.data ?? [];
+        const registeredNames = new Set(
+          registeredCenters.map((center) => normalizeLocation(center.name))
+        );
         setVaccines(vaccineResult.data ?? []);
-        setHealthCenters(centerResult.data ?? []);
+        setHealthCenters([
+          ...registeredCenters.map((center) => ({
+            ...center,
+            canBookOnline: true,
+          })),
+          ...iloiloCityHealthCenters
+            .filter(
+              (center) => !registeredNames.has(normalizeLocation(center.name))
+            )
+            .map((center) => ({ ...center, canBookOnline: false })),
+        ]);
+
+        // Get the patient's record connected to this account.
+        const { data: patient, error: patientError } = await supabase
+          .from("patients")
+          .select("id")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (patientError) {
+          throw new Error("Unable to load your patient profile.");
+        }
+
+        if (!patient) {
+          throw new Error(
+            "Your patient record could not be found. Please contact your health center."
+          );
+        }
+
+        setPatientId(patient.id);
       } catch (error) {
         setErrorMessage(
           error instanceof Error
@@ -147,6 +209,13 @@ export default function BookAppointmentPage() {
 
     loadPage();
   }, [router, supabase]);
+
+  function applyLocationSearch(location: string) {
+    setSearchedLocation(location.trim());
+    setSelectedCenter("");
+    setSelectedVaccine("");
+    setErrorMessage("");
+  }
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>
@@ -168,6 +237,22 @@ export default function BookAppointmentPage() {
       !selectedTime
     ) {
       setErrorMessage("Please complete all required fields.");
+      return;
+    }
+
+    if (
+      !bookableNearbyCenters.some(({ center }) => center.id === selectedCenter)
+    ) {
+      setErrorMessage(
+        "This locator center must be registered in Supabase before it can accept online appointment requests."
+      );
+      return;
+    }
+
+    if (!availableVaccines.some((vaccine) => vaccine.id === selectedVaccine)) {
+      setErrorMessage(
+        "Please choose a vaccine available at the selected health center."
+      );
       return;
     }
 
@@ -214,11 +299,7 @@ export default function BookAppointmentPage() {
   }
 
   if (loading) {
-    return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-600">Loading appointment form...</p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   if (isParent) {
@@ -260,7 +341,7 @@ export default function BookAppointmentPage() {
           <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-teal-600">
             <BrandName />
           </p>
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-3xl font-bold text-amber-500">
             Book an Appointment
           </h1>
           <p className="mt-2 text-gray-600">
@@ -271,42 +352,70 @@ export default function BookAppointmentPage() {
         {/* Appointment form */}
         <div className="rounded-2xl bg-white p-6 shadow-sm sm:p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Vaccine */}
+            {/* Search location */}
             <div>
               <label
-                htmlFor="vaccine"
-                className="mb-2 block text-sm font-semibold text-gray-700"
+                htmlFor="appointmentLocation"
+                className="mb-2 block text-sm font-semibold text-teal-700"
               >
-                Select Vaccine <span className="text-red-500">*</span>
+                Search location
               </label>
 
-              <select
-                id="vaccine"
-                value={selectedVaccine}
-                onChange={(e) => setSelectedVaccine(e.target.value)}
-                required
-                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-              >
-                <option value="">Choose a vaccine</option>
-                {vaccines.map((vaccine) => (
-                  <option key={vaccine.id} value={vaccine.id}>
-                    {vaccine.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input
+                  id="appointmentLocation"
+                  type="search"
+                  value={locationQuery}
+                  onChange={(event) => setLocationQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      applyLocationSearch(locationQuery);
+                    }
+                  }}
+                  placeholder="Enter an Iloilo district or municipality"
+                  className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-3 text-gray-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyLocationSearch(locationQuery)}
+                  className="rounded-lg bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800"
+                >
+                  Search
+                </button>
+                {homeAddress &&
+                  normalizeLocation(locationQuery) !==
+                    normalizeLocation(homeAddress) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocationQuery(homeAddress);
+                        applyLocationSearch(homeAddress);
+                      }}
+                      className="rounded-lg border border-teal-700 px-5 py-3 font-semibold text-teal-700 hover:bg-teal-50"
+                    >
+                      Use my saved address
+                    </button>
+                  )}
+              </div>
 
-              {vaccines.length === 0 && (
-                <p className="mt-2 text-sm text-gray-500">
-                  No vaccines are currently listed.
-                </p>
-              )}
+              <p className="mt-2 text-sm text-gray-500">
+                {homeAddress
+                  ? "Results start with your saved address. Search another supported Iloilo location to find nearby centers."
+                  : "Search a supported Iloilo district or municipality to find nearby centers."}
+              </p>
+              <p className="mt-1 text-xs text-gray-400">
+                Results show centers within {MAX_SEARCH_DISTANCE_KM} km,
+                nearest first. Your address is not sent to an external
+                geocoder.
+              </p>
             </div>
 
             {/* Health Center */}
             <div>
               <label
                 htmlFor="healthCenter"
-                className="mb-2 block text-sm font-semibold text-gray-700"
+                className="mb-2 block text-sm font-semibold text-teal-700"
               >
                 Select Health Center{" "}
                 <span className="text-red-500">*</span>
@@ -315,21 +424,102 @@ export default function BookAppointmentPage() {
               <select
                 id="healthCenter"
                 value={selectedCenter}
-                onChange={(e) => setSelectedCenter(e.target.value)}
+                onChange={(event) => {
+                  setSelectedCenter(event.target.value);
+                  setSelectedVaccine("");
+                }}
+                disabled={nearbyCenters.length === 0}
                 required
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
               >
-                <option value="">Choose a health center</option>
-                {healthCenters.map((center) => (
-                  <option key={center.id} value={center.id}>
-                    {center.name} - {center.address}
+                <option value="">
+                  {!searchedLocation.trim()
+                    ? "Search for a location first"
+                    : !searchCoordinates
+                      ? "Enter a supported Iloilo location"
+                      : nearbyCenters.length === 0
+                        ? "No centers found nearby"
+                        : "Choose a health center"}
+                </option>
+                {nearbyCenters.map(({ center, distanceKm }) => (
+                  <option
+                    key={center.id}
+                    value={center.id}
+                  >
+                    {center.name} - {center.address} (
+                    {distanceKm.toFixed(1)} km)
+                    {!center.canBookOnline
+                      ? " - Locator listing; booking setup needed"
+                      : ""}
                   </option>
                 ))}
               </select>
 
-              {healthCenters.length === 0 && (
+              {!searchedLocation.trim() ? (
                 <p className="mt-2 text-sm text-gray-500">
-                  No health centers are currently listed.
+                  Enter a location to see nearby health centers.
+                </p>
+              ) : !searchCoordinates ? (
+                <p className="mt-2 text-sm text-gray-500">
+                  We couldn&apos;t estimate the distance for that location.
+                  Search an Iloilo district or municipality supported by the
+                  locator.
+                </p>
+              ) : nearbyCenters.length === 0 ? (
+                <p className="mt-2 text-sm text-gray-500">
+                  No locator health centers were found within{" "}
+                  {MAX_SEARCH_DISTANCE_KM} km. Try another location.
+                </p>
+              ) : nearbyCenters.some(
+                  ({ center }) => !center.canBookOnline
+                ) ? (
+                <p className="mt-2 text-sm text-gray-500">
+                  Locator centers are shown with sample vaccine options. A
+                  center must be registered in Supabase before it can receive
+                  online appointment requests.
+                </p>
+              ) : null}
+
+            </div>
+
+            {/* Vaccine */}
+            <div>
+              <label
+                htmlFor="vaccine"
+                className="mb-2 block text-sm font-semibold text-teal-700"
+              >
+                Select Vaccine <span className="text-red-500">*</span>
+              </label>
+
+              <select
+                id="vaccine"
+                value={selectedVaccine}
+                onChange={(e) => setSelectedVaccine(e.target.value)}
+                disabled={!selectedCenter || availableVaccines.length === 0}
+                required
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+              >
+                <option value="">
+                  {selectedCenter
+                    ? "Choose a vaccine"
+                    : "Choose a health center first"}
+                </option>
+                {availableVaccines.map((vaccine) => (
+                  <option key={vaccine.id} value={vaccine.id}>
+                    {vaccine.name}
+                  </option>
+                ))}
+              </select>
+
+              {vaccines.length === 0 ? (
+                <p className="mt-2 text-sm text-gray-500">
+                  No vaccines are currently listed.
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-gray-500">
+                  Demo availability only: these sample vaccine options are not
+                  live inventory. Please confirm availability with the health
+                  center.
                 </p>
               )}
             </div>
@@ -339,7 +529,7 @@ export default function BookAppointmentPage() {
               <div>
                 <label
                   htmlFor="appointmentDate"
-                  className="mb-2 block text-sm font-semibold text-gray-700"
+                  className="mb-2 block text-sm font-semibold text-teal-700"
                 >
                   Preferred Date <span className="text-red-500">*</span>
                 </label>
@@ -384,7 +574,7 @@ export default function BookAppointmentPage() {
             <div>
               <label
                 htmlFor="notes"
-                className="mb-2 block text-sm font-semibold text-gray-700"
+                className="mb-2 block text-sm font-semibold text-teal-700"
               >
                 Additional Notes{" "}
                 <span className="font-normal text-gray-400">(Optional)</span>
@@ -427,8 +617,8 @@ export default function BookAppointmentPage() {
               type="submit"
               disabled={
                 submitting ||
-                vaccines.length === 0 ||
-                healthCenters.length === 0
+                availableVaccines.length === 0 ||
+                nearbyCenters.length === 0
               }
               className="w-full rounded-lg bg-teal-600 px-6 py-3 font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-gray-400"
             >

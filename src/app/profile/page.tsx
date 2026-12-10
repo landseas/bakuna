@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BrandName from "@/app/components/brand-name";
+import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ProfilePage() {
@@ -74,13 +75,7 @@ export default function ProfilePage() {
   }, [router]);
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-teal-50">
-        <p className="font-semibold text-teal-700">
-          Loading your profile...
-        </p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   return (

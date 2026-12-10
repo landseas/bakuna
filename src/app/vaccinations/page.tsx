@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BrandName from "@/app/components/brand-name";
+import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
 
 type Patient = {
@@ -114,13 +115,7 @@ export default function VaccinationsPage() {
   }, [selectedPatient]);
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-teal-50">
-        <p className="font-semibold text-teal-700">
-          Loading vaccination records...
-        </p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   const verifiedCount = records.filter(

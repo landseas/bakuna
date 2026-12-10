@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BrandName from "@/app/components/brand-name";
+import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
 
 type Patient = {
@@ -366,13 +367,7 @@ export default function PatientsPage() {
   );
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-teal-50">
-        <p className="font-semibold text-teal-700">
-          Loading your patient information...
-        </p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   return (

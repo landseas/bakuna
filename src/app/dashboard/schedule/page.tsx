@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandName from "@/app/components/brand-name";
+import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
 
 type Appointment = {
@@ -200,13 +201,7 @@ export default function SchedulePage() {
   );
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-teal-50">
-        <p className="font-semibold text-teal-700">
-          Loading your <BrandName /> schedule...
-        </p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   return (

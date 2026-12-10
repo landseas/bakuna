@@ -3,6 +3,7 @@ import Link from "next/link";
 import LandingNavigation from "@/app/components/landing-navigation";
 import FeatureCard from "@/app/components/feature-card";
 import BrandName from "@/app/components/brand-name";
+import BrandLogo from "@/app/components/brand-logo";
 
 const features = [
   {
@@ -72,8 +73,8 @@ export default function Home() {
       <nav className="sticky top-0 z-50 border-b border-slate-100 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
 
-          <Link href="/" className="text-3xl font-extrabold tracking-tight text-teal-700">
-            <BrandName />
+          <Link href="/" aria-label="bakUna! home" className="inline-flex items-center">
+            <BrandLogo className="h-auto w-36 sm:w-40" />
           </Link>
 
           <LandingNavigation />

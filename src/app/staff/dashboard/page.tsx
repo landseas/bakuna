@@ -3,7 +3,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import BrandName from "@/app/components/brand-name";
+import BrandLogo from "@/app/components/brand-logo";
+import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
 
 type Profile = {
@@ -246,13 +247,7 @@ export default function StaffDashboard() {
   }
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-lg font-medium text-teal-700">
-          Loading staff dashboard...
-        </p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   return (
@@ -260,9 +255,9 @@ export default function StaffDashboard() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <div>
-            <h1 className="text-2xl font-extrabold text-teal-700">
-              <BrandName />
-              <span className="ml-2 text-slate-500">Staff Portal</span>
+            <h1 className="flex items-center gap-2 text-2xl font-extrabold text-teal-700">
+              <BrandLogo className="h-auto w-32" />
+              <span className="text-slate-500">Staff Portal</span>
             </h1>
             <p className="mt-1 text-sm text-slate-500">
               Healthcare Worker Dashboard

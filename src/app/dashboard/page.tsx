@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import BrandName from "@/app/components/brand-name";
+import BrandLogo from "@/app/components/brand-logo";
+import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
 
 type Profile = {
@@ -108,13 +110,7 @@ export default function DashboardPage() {
   }
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-teal-50">
-        <p className="font-semibold text-teal-700">
-          Loading your <BrandName /> dashboard...
-        </p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   if (error || !profile) {
@@ -178,8 +174,8 @@ export default function DashboardPage() {
     <main className="min-h-screen bg-slate-50 text-slate-800">
       <header className="sticky top-0 z-40 border-b border-slate-100 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-4 sm:px-6">
-          <Link href="/" className="text-3xl font-extrabold">
-            <BrandName />
+          <Link href="/" aria-label="bakUna! home" className="inline-flex items-center">
+            <BrandLogo className="h-auto w-32 sm:w-36" />
           </Link>
 
           <nav

@@ -4,98 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandName from "@/app/components/brand-name";
+import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
 import {
-  distanceInKilometers,
   findIloiloCoordinates,
   normalizeLocation,
 } from "@/lib/iloilo-location";
-
-const MAX_SEARCH_DISTANCE_KM = 20;
-
-type HealthCenter = {
-  id: string;
-  name: string;
-  address: string;
-  municipality: string | null;
-  province: string | null;
-  contact_number: string | null;
-  operating_hours: string | null;
-  source?: "iloilo-city-directory";
-};
-
-const iloiloCityHealthCenters: HealthCenter[] = [
-  {
-    id: "iloilo-bo-obrero-health-center",
-    name: "Bo. Obrero Health Center",
-    address: "Bo. Obrero, Iloilo City",
-    municipality: "Iloilo City",
-    province: "Iloilo",
-    contact_number: null,
-    operating_hours: null,
-    source: "iloilo-city-directory",
-  },
-  {
-    id: "iloilo-lapaz-health-center",
-    name: "Lapaz Health Center",
-    address: "Lapaz, Iloilo City",
-    municipality: "Iloilo City",
-    province: "Iloilo",
-    contact_number: null,
-    operating_hours: null,
-    source: "iloilo-city-directory",
-  },
-  {
-    id: "iloilo-tanza-health-center",
-    name: "Tanza Health Center",
-    address: "Tanza, Iloilo City",
-    municipality: "Iloilo City",
-    province: "Iloilo",
-    contact_number: null,
-    operating_hours: null,
-    source: "iloilo-city-directory",
-  },
-  {
-    id: "iloilo-mandurriao-health-center",
-    name: "Mandurriao Health Center",
-    address: "Mandurriao, Iloilo City",
-    municipality: "Iloilo City",
-    province: "Iloilo",
-    contact_number: null,
-    operating_hours: null,
-    source: "iloilo-city-directory",
-  },
-  {
-    id: "iloilo-molo-health-center",
-    name: "Molo Health Center",
-    address: "Molo, Iloilo City",
-    municipality: "Iloilo City",
-    province: "Iloilo",
-    contact_number: null,
-    operating_hours: null,
-    source: "iloilo-city-directory",
-  },
-  {
-    id: "iloilo-jaro-one-health-center",
-    name: "Jaro I Health Center",
-    address: "Jaro, Iloilo City",
-    municipality: "Iloilo City",
-    province: "Iloilo",
-    contact_number: null,
-    operating_hours: null,
-    source: "iloilo-city-directory",
-  },
-  {
-    id: "iloilo-jaro-two-health-center",
-    name: "Jaro II Health Center",
-    address: "Jaro, Iloilo City",
-    municipality: "Iloilo City",
-    province: "Iloilo",
-    contact_number: null,
-    operating_hours: null,
-    source: "iloilo-city-directory",
-  },
-];
+import {
+  findNearbyHealthCenters,
+  iloiloCityHealthCenters,
+  MAX_SEARCH_DISTANCE_KM,
+  type HealthCenter,
+} from "@/lib/health-centers";
 
 export default function CentersPage() {
   const router = useRouter();
@@ -164,23 +84,7 @@ export default function CentersPage() {
   }, [router]);
 
   const searchCoordinates = findIloiloCoordinates(searchedLocation);
-  const measuredCenters = centers.flatMap((center) => {
-    if (!searchCoordinates) return [];
-
-    const centerCoordinates = findIloiloCoordinates(
-      `${center.name}, ${center.address}, ${center.municipality ?? ""}, ${center.province ?? ""}`
-    );
-    if (!centerCoordinates) return [];
-
-    const distanceKm = distanceInKilometers(
-      searchCoordinates,
-      centerCoordinates
-    );
-
-    return distanceKm <= MAX_SEARCH_DISTANCE_KM
-      ? [{ center, distanceKm }]
-      : [];
-  });
+  const measuredCenters = findNearbyHealthCenters(centers, searchedLocation);
   const unmeasurableCenterCount = centers.filter(
     (center) =>
       !findIloiloCoordinates(
@@ -189,13 +93,7 @@ export default function CentersPage() {
   ).length;
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="font-semibold text-teal-700">
-          Loading vaccination services...
-        </p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   return (
