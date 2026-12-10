@@ -18,6 +18,10 @@ import {
   MAX_SEARCH_DISTANCE_KM,
   type HealthCenter,
 } from "@/lib/health-centers";
+import {
+  saveMockAppointment,
+  type StoredMockAppointment,
+} from "@/lib/mock-appointments";
 
 type Vaccine = {
   id: string;
@@ -122,6 +126,7 @@ export default function BookAppointmentPage() {
 
   const [isParent, setIsParent] = useState(false);
   const [patientId, setPatientId] = useState("");
+  const [userId, setUserId] = useState("");
 
   const [healthCenters, setHealthCenters] = useState<
     AppointmentHealthCenter[]
@@ -167,6 +172,8 @@ export default function BookAppointmentPage() {
           router.replace("/login");
           return;
         }
+
+        setUserId(user.id);
 
         const savedAddress =
           typeof user.user_metadata.address === "string"
@@ -357,7 +364,10 @@ export default function BookAppointmentPage() {
       return;
     }
 
-    if (!availableVaccines.some((vaccine) => vaccine.id === selectedVaccine)) {
+    const vaccine = availableVaccines.find(
+      (availableVaccine) => availableVaccine.id === selectedVaccine
+    );
+    if (!vaccine) {
       setErrorMessage(
         "Please choose a vaccine available at the selected health center."
       );
@@ -370,13 +380,36 @@ export default function BookAppointmentPage() {
     }
 
     if (!center.canBookOnline || selectedVaccine.startsWith("mock-")) {
-      setSuccessMessage(
-        "Demo request submitted. This mockup does not save a real appointment."
-      );
-      setSelectedVaccine("");
-      setSelectedDate("");
-      setSelectedTime("");
-      setNotes("");
+      if (!userId) {
+        setErrorMessage("Your account is still loading. Please try again.");
+        return;
+      }
+
+      try {
+        const appointment: StoredMockAppointment = {
+          id: `local-${window.crypto.randomUUID()}`,
+          appointment_date: selectedDate,
+          appointment_time: selectedTime,
+          status: "pending",
+          vaccines: [{ name: vaccine.name }],
+          health_centers: [
+            { name: center.name, address: center.address },
+          ],
+          isLocalMock: true,
+        };
+        saveMockAppointment(userId, appointment);
+        setSuccessMessage("Appointment added to your vaccination schedule.");
+        setSelectedVaccine("");
+        setSelectedDate("");
+        setSelectedTime("");
+        setNotes("");
+      } catch (error) {
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Unable to add this appointment to your schedule."
+        );
+      }
       return;
     }
 
@@ -719,10 +752,10 @@ export default function BookAppointmentPage() {
                 {successMessage}
                 <div className="mt-3">
                   <Link
-                    href="/dashboard"
+                    href="/dashboard/schedule"
                     className="font-semibold underline"
                   >
-                    Return to Dashboard
+                    View Vaccination Schedule
                   </Link>
                 </div>
               </div>

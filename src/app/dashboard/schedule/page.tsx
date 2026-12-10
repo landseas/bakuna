@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import BrandName from "@/app/components/brand-name";
 import LoadingScreen from "@/app/components/loading-screen";
 import { createClient } from "@/lib/supabase/client";
+import {
+  getMockAppointments,
+  updateMockAppointmentStatus,
+} from "@/lib/mock-appointments";
 
 type Appointment = {
   id: string;
@@ -19,6 +23,7 @@ type Appointment = {
     name: string;
     address: string;
   }[] | null;
+  isLocalMock?: true;
 };
 
 type AppointmentFilter = "all" | Appointment["status"];
@@ -26,6 +31,7 @@ type AppointmentFilter = "all" | Appointment["status"];
 export default function SchedulePage() {
   const router = useRouter();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [userId, setUserId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -52,43 +58,64 @@ export default function SchedulePage() {
           return;
         }
 
+        setUserId(user.id);
+        const mockAppointments = getMockAppointments(user.id);
+
         const { data: patient, error: patientError } = await supabase
           .from("patients")
           .select("id")
           .eq("user_id", user.id)
-          .single();
+          .maybeSingle();
 
-        if (patientError || !patient) {
-          throw new Error("Unable to find your patient record.");
+        if (patientError) {
+          throw new Error(
+            `Unable to load your patient record: ${patientError.message}`
+          );
         }
 
-        const { data, error: appointmentsError } = await supabase
-          .from("appointments")
-          .select(`
-            id,
-            appointment_date,
-            appointment_time,
-            status,
-            vaccines (
-              name
-            ),
-            health_centers (
-              name,
-              address
-            )
-          `)
-          .eq("patient_id", patient.id)
-          .order("appointment_date", { ascending: true });
+        let persistedAppointments: Appointment[] = [];
 
-        if (appointmentsError) {
-          throw new Error(
-            `Unable to load appointments: ${appointmentsError.message}`
-          );
+        if (patient) {
+          const { data, error: appointmentsError } = await supabase
+            .from("appointments")
+            .select(`
+              id,
+              appointment_date,
+              appointment_time,
+              status,
+              vaccines (
+                name
+              ),
+              health_centers (
+                name,
+                address
+              )
+            `)
+            .eq("patient_id", patient.id)
+            .order("appointment_date", { ascending: true });
+
+          if (appointmentsError) {
+            throw new Error(
+              `Unable to load appointments: ${appointmentsError.message}`
+            );
+          }
+
+          persistedAppointments = (data ?? []) as Appointment[];
+        } else if (mockAppointments.length === 0) {
+          throw new Error("Unable to find your patient record.");
         }
 
         if (!active) return;
 
-        setAppointments((data ?? []) as Appointment[]);
+        setAppointments(
+          [...persistedAppointments, ...mockAppointments].sort(
+            (first, second) =>
+              first.appointment_date.localeCompare(
+                second.appointment_date
+              ) ||
+              first.appointment_time.localeCompare(second.appointment_time)
+          )
+        );
       } catch (err) {
         if (!active) return;
 
@@ -122,23 +149,27 @@ export default function SchedulePage() {
     setCancellingAppointmentId(appointment.id);
 
     try {
-      const supabase = createClient();
-      const { data, error: cancelError } = await supabase
-        .from("appointments")
-        .update({ status: "cancelled" })
-        .eq("id", appointment.id)
-        .eq("status", "pending")
-        .select("id")
-        .maybeSingle();
+      if (appointment.isLocalMock) {
+        updateMockAppointmentStatus(userId, appointment.id, "cancelled");
+      } else {
+        const supabase = createClient();
+        const { data, error: cancelError } = await supabase
+          .from("appointments")
+          .update({ status: "cancelled" })
+          .eq("id", appointment.id)
+          .eq("status", "pending")
+          .select("id")
+          .maybeSingle();
 
-      if (cancelError) {
-        throw new Error(cancelError.message);
-      }
+        if (cancelError) {
+          throw new Error(cancelError.message);
+        }
 
-      if (!data) {
-        throw new Error(
-          "This appointment could not be cancelled. It may no longer be pending."
-        );
+        if (!data) {
+          throw new Error(
+            "This appointment could not be cancelled. It may no longer be pending."
+          );
+        }
       }
 
       setAppointments((currentAppointments) =>
