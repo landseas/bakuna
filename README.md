@@ -3,7 +3,7 @@
 **A digital platform for accessible vaccination records and immunization
 services.**
 
-BakuNa! is a web application prototype that helps individuals access
+bakUna! is a web application prototype that helps individuals access
 their vaccination information and connect with participating health
 centers. It also provides healthcare workers with tools to manage
 patient information, appointments, and vaccination records.
