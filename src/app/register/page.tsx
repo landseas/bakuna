@@ -16,6 +16,8 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [sex, setSex] = useState("");
+  const [contactNumber, setContactNumber] = useState("");
+  const [address, setAddress] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -61,6 +63,8 @@ export default function RegisterPage() {
             full_name: fullName.trim(),
             date_of_birth: dateOfBirth,
             sex,
+            contact_number: contactNumber.trim(),
+            address: address.trim(),
           },
         },
       });
@@ -164,6 +168,38 @@ export default function RegisterPage() {
               <option value="Male">Male</option>
               <option value="Prefer not to say">Prefer not to say</option>
             </select>
+          </div>
+
+          <div>
+            <label htmlFor="contactNumber" className={labelStyle}>
+              Contact Number
+            </label>
+            <input
+              id="contactNumber"
+              required
+              type="tel"
+              value={contactNumber}
+              onChange={(e) => setContactNumber(e.target.value)}
+              placeholder="e.g. 09XXXXXXXXX"
+              autoComplete="tel"
+              className={field}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="address" className={labelStyle}>
+              Residential Address
+            </label>
+            <textarea
+              id="address"
+              required
+              rows={3}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Enter your complete address"
+              autoComplete="street-address"
+              className={field}
+            />
           </div>
 
           <div>

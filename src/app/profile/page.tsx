@@ -11,8 +11,6 @@ export default function ProfilePage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const [email, setEmail] = useState("");
@@ -21,91 +19,59 @@ export default function ProfilePage() {
   const [sex, setSex] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [address, setAddress] = useState("");
-  const [accountType, setAccountType] = useState("");
 
   useEffect(() => {
     async function loadProfile() {
       const supabase = createClient();
 
-      const { data: { user }, error: authError } =
-        await supabase.auth.getUser();
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
 
-      if (authError || !user) {
-        router.replace("/login");
-        return;
-      }
+        if (authError) throw authError;
 
-      setEmail(user.email ?? "");
+        if (!user) {
+          router.replace("/login");
+          return;
+        }
 
-      const { data, error: profileError } = await supabase
-        .from("profiles")
-        .select(
-          "full_name, account_type, date_of_birth, sex, contact_number, address"
-        )
-        .eq("id", user.id)
-        .single();
+        const metadata = user.user_metadata;
+        const metadataFullName =
+          typeof metadata.full_name === "string" ? metadata.full_name : "";
+        const metadataDateOfBirth =
+          typeof metadata.date_of_birth === "string"
+            ? metadata.date_of_birth
+            : "";
+        const metadataSex =
+          typeof metadata.sex === "string" ? metadata.sex : "";
+        const metadataContactNumber =
+          typeof metadata.contact_number === "string"
+            ? metadata.contact_number
+            : "";
+        const metadataAddress =
+          typeof metadata.address === "string" ? metadata.address : "";
 
-      if (profileError) {
-        setError("Unable to load your profile.");
+        setEmail(user.email ?? "");
+        setFullName(metadataFullName);
+        setDateOfBirth(metadataDateOfBirth);
+        setSex(metadataSex);
+        setContactNumber(metadataContactNumber);
+        setAddress(metadataAddress);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load your profile. Please try again."
+        );
+      } finally {
         setLoading(false);
-        return;
       }
-
-      setFullName(data.full_name ?? "");
-      setAccountType(data.account_type ?? "");
-      setDateOfBirth(data.date_of_birth ?? "");
-      setSex(data.sex ?? "");
-      setContactNumber(data.contact_number ?? "");
-      setAddress(data.address ?? "");
-
-      setLoading(false);
     }
 
     loadProfile();
   }, [router]);
-
-  async function handleSave(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-
-    setSaving(true);
-    setMessage("");
-    setError("");
-
-    try {
-      const supabase = createClient();
-
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (!user) {
-        router.replace("/login");
-        return;
-      }
-
-      const { error: updateError } = await supabase
-        .from("profiles")
-        .update({
-          full_name: fullName.trim(),
-          date_of_birth: dateOfBirth || null,
-          sex: sex || null,
-          contact_number: contactNumber.trim() || null,
-          address: address.trim() || null,
-        })
-        .eq("id", user.id);
-
-      if (updateError) throw updateError;
-
-      setMessage("Your profile has been updated successfully!");
-
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update your profile."
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
 
   if (loading) {
     return (
@@ -138,7 +104,7 @@ export default function ProfilePage() {
             </h1>
 
             <p className="mt-3 text-slate-500">
-              Manage your personal information and contact details.
+              Your personal and contact information from account creation.
             </p>
           </div>
 
@@ -152,147 +118,66 @@ export default function ProfilePage() {
                 {fullName || "Your Name"}
               </h2>
               <p className="text-sm text-slate-600">
-                {accountType === "parent"
-                  ? "Parent / Guardian Account"
-                  : "Individual Account"}
+                {email}
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleSave} className="mt-8 space-y-6">
+          <section className="mt-8">
+            <h3 className="mb-5 text-lg font-bold text-slate-900">
+              Personal Information
+            </h3>
 
-            <div>
-              <h3 className="mb-5 text-lg font-bold text-slate-900">
-                Personal Information
-              </h3>
-
-              <div className="space-y-4">
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold">
-                    Full Name
-                  </label>
-                  <input
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    type="text"
-                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold">
-                    Email Address
-                  </label>
-                  <input
-                    value={email}
-                    readOnly
-                    type="email"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-slate-500"
-                  />
-                  <p className="mt-1 text-xs text-slate-400">
-                    Your registered email is managed through account settings.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold">
-                    Date of Birth
-                  </label>
-                  <input
-                    type="date"
-                    value={dateOfBirth}
-                    onChange={(e) => setDateOfBirth(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold">
-                    Sex
-                  </label>
-                  <select
-                    value={sex}
-                    onChange={(e) => setSex(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
-                  >
-                    <option value="">Select an option</option>
-                    <option value="Female">Female</option>
-                    <option value="Male">Male</option>
-                    <option value="Prefer not to say">Prefer not to say</option>
-                  </select>
-                </div>
-
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl bg-slate-50 p-4">
+                <dt className="text-sm text-slate-500">Full Name</dt>
+                <dd className="mt-1 font-semibold text-slate-800">
+                  {fullName || "Not provided"}
+                </dd>
               </div>
-            </div>
 
-            <div className="border-t border-slate-100 pt-6">
-              <h3 className="mb-5 text-lg font-bold text-slate-900">
-                Contact Information
-              </h3>
-
-              <div className="space-y-4">
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold">
-                    Contact Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={contactNumber}
-                    onChange={(e) => setContactNumber(e.target.value)}
-                    placeholder="e.g. 09XXXXXXXXX"
-                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold">
-                    Residential Address
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Enter your complete address"
-                    className="w-full resize-none rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
-                  />
-                </div>
-
+              <div className="rounded-xl bg-slate-50 p-4">
+                <dt className="text-sm text-slate-500">Email Address</dt>
+                <dd className="mt-1 break-all font-semibold text-slate-800">
+                  {email || "Not provided"}
+                </dd>
               </div>
-            </div>
 
-            {message && (
-              <p role="status" className="rounded-xl bg-teal-50 p-4 text-sm text-teal-800">
-                {message}
-              </p>
-            )}
+              <div className="rounded-xl bg-slate-50 p-4">
+                <dt className="text-sm text-slate-500">Date of Birth</dt>
+                <dd className="mt-1 font-semibold text-slate-800">
+                  {dateOfBirth || "Not provided"}
+                </dd>
+              </div>
 
-            {error && (
-              <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
-                {error}
-              </p>
-            )}
+              <div className="rounded-xl bg-slate-50 p-4">
+                <dt className="text-sm text-slate-500">Sex</dt>
+                <dd className="mt-1 font-semibold text-slate-800">
+                  {sex || "Not provided"}
+                </dd>
+              </div>
 
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-full bg-teal-700 px-8 py-3 font-bold text-white transition hover:bg-teal-800 disabled:opacity-60"
-              >
-                {saving ? "Saving..." : "Save Changes"}
-              </button>
+              <div className="rounded-xl bg-slate-50 p-4">
+                <dt className="text-sm text-slate-500">Contact Number</dt>
+                <dd className="mt-1 font-semibold text-slate-800">
+                  {contactNumber || "Not provided"}
+                </dd>
+              </div>
 
-              <Link
-                href="/dashboard"
-                className="rounded-full border border-slate-300 px-8 py-3 font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Cancel
-              </Link>
-            </div>
+              <div className="rounded-xl bg-slate-50 p-4">
+                <dt className="text-sm text-slate-500">Residential Address</dt>
+                <dd className="mt-1 break-words whitespace-pre-wrap font-semibold text-slate-800">
+                  {address || "Not provided"}
+                </dd>
+              </div>
+            </dl>
+          </section>
 
-          </form>
+          {error && (
+            <p role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+              {error}
+            </p>
+          )}
 
         </div>
 
