@@ -86,12 +86,22 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-50 via-white to-cyan-50 px-5 py-12">
       <div className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-8 shadow-xl sm:p-10">
-        <Link
-          href="/"
-          className="text-3xl font-extrabold tracking-tight text-teal-700"
-        >
-          BakuNa<span className="text-amber-500">!</span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            aria-label="Back to Home"
+            title="Back to Home"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-xl font-semibold text-teal-700 transition-colors hover:bg-teal-100 hover:text-teal-900"
+          >
+            ←
+          </Link>
+          <Link
+            href="/"
+            className="text-3xl font-extrabold tracking-tight text-teal-700"
+          >
+            bakUNA<span className="text-amber-500">!</span>
+          </Link>
+        </div>
 
         <div className="mt-9">
           <p className="text-sm font-bold uppercase tracking-widest text-teal-700">
@@ -199,14 +209,7 @@ export default function LoginPage() {
         </div>
 
         <div className="mt-9 border-t border-slate-100 pt-6 text-center">
-          <Link
-            href="/"
-            className="text-sm font-medium text-slate-500 hover:text-teal-700"
-          >
-            Back to Home
-          </Link>
-
-          <p className="mt-5 text-xs text-slate-400">
+          <p className="text-xs text-slate-400">
             © 2026 BakuNa! All rights reserved.
           </p>
         </div>
