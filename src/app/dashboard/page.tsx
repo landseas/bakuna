@@ -11,49 +11,214 @@ type Profile = {
   account_type: "individual" | "parent";
 };
 
+type VaccinationRecord = {
+  id: string;
+  dose_number: number;
+  date_administered: string;
+  batch_number: string | null;
+  vaccines: {
+    name: string;
+  } | null;
+};
+
+type Appointment = {
+  id: string;
+  appointment_date: string;
+  appointment_time: string;
+  status: "pending" | "approved" | "completed" | "cancelled" | "rejected";
+  vaccines: {
+    name: string;
+  } | null;
+  health_centers: {
+    name: string;
+    address: string;
+  } | null;
+};
+
 export default function DashboardPage() {
   const router = useRouter();
 
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [records, setRecords] = useState<VaccinationRecord[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
+
     async function loadDashboard() {
       const supabase = createClient();
 
-      const { data: { user }, error: authError } =
-        await supabase.auth.getUser();
+      try {
+        // Check authenticated user
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
 
-      if (authError || !user) {
-        router.replace("/login");
-        return;
+        if (authError || !user) {
+          router.replace("/login");
+          return;
+        }
+
+        // Get user profile
+        const { data, error: profileError } = await supabase
+          .from("profiles")
+          .select("full_name, account_type")
+          .eq("id", user.id)
+          .single();
+
+        if (profileError || !data) {
+          throw new Error("Unable to load your profile. Please try again.");
+        }
+
+        if (!active) return;
+
+        setProfile(data as Profile);
+
+        // Parent accounts do not need a patient record.
+        if (data.account_type === "parent") {
+          return;
+        }
+
+        // Get patient record
+        const { data: patient, error: patientError } = await supabase
+          .from("patients")
+          .select("id")
+          .eq("user_id", user.id)
+          .single();
+
+        if (patientError || !patient) {
+          throw new Error("Unable to find your patient record.");
+        }
+
+        // Retrieve vaccination records with their vaccine names.
+        const { data: vaccinationData, error: vaccinationError } =
+          await supabase
+            .from("vaccination_records")
+            .select(`
+              id,
+              dose_number,
+              date_administered,
+              batch_number,
+              vaccines (
+                name
+              )
+            `)
+            .eq("patient_id", patient.id)
+            .order("date_administered", { ascending: false });
+
+        if (vaccinationError) {
+          throw new Error(
+            `Unable to load vaccination records: ${vaccinationError.message}`
+          );
+        }
+
+        // Retrieve appointments with vaccine and health center details.
+        const { data: appointmentData, error: appointmentError } =
+          await supabase
+            .from("appointments")
+            .select(`
+              id,
+              appointment_date,
+              appointment_time,
+              status,
+              vaccines (
+                name
+              ),
+              health_centers (
+                name,
+                address
+              )
+            `)
+            .eq("patient_id", patient.id)
+            .order("appointment_date", { ascending: true });
+
+        if (appointmentError) {
+          throw new Error(
+            `Unable to load appointments: ${appointmentError.message}`
+          );
+        }
+
+        if (!active) return;
+
+        setRecords((vaccinationData ?? []) as VaccinationRecord[]);
+        setAppointments((appointmentData ?? []) as Appointment[]);
+      } catch (err) {
+        if (!active) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Something went wrong while loading your dashboard."
+        );
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
-
-      const { data, error: profileError } = await supabase
-        .from("profiles")
-        .select("full_name, account_type")
-        .eq("id", user.id)
-        .single();
-
-      if (profileError || !data) {
-        setError("Unable to load your profile. Please try again.");
-        setLoading(false);
-        return;
-      }
-
-      setProfile(data as Profile);
-      setLoading(false);
     }
 
     loadDashboard();
+
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   async function handleLogout() {
     const supabase = createClient();
-    await supabase.auth.signOut();
+
+    const { error: logoutError } = await supabase.auth.signOut();
+
+    if (logoutError) {
+      setError("Unable to log out. Please try again.");
+      return;
+    }
+
     router.replace("/login");
     router.refresh();
+  }
+
+  function formatDate(date: string) {
+    return new Date(`${date}T00:00:00`).toLocaleDateString("en-PH", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+
+  function formatTime(time: string) {
+    const [hours, minutes] = time.split(":");
+
+    const date = new Date();
+    date.setHours(Number(hours), Number(minutes), 0, 0);
+
+    return date.toLocaleTimeString("en-PH", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+
+  function getStatusStyle(status: Appointment["status"]) {
+    switch (status) {
+      case "pending":
+        return "bg-amber-50 text-amber-700";
+
+      case "approved":
+        return "bg-teal-50 text-teal-700";
+
+      case "completed":
+        return "bg-blue-50 text-blue-700";
+
+      case "cancelled":
+      case "rejected":
+        return "bg-red-50 text-red-700";
+
+      default:
+        return "bg-slate-100 text-slate-600";
+    }
   }
 
   if (loading) {
@@ -70,7 +235,9 @@ export default function DashboardPage() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-teal-50 px-5">
         <div className="rounded-2xl bg-white p-8 text-center shadow-lg">
-          <p className="text-red-600">{error || "Profile not found."}</p>
+          <p className="text-red-600">
+            {error || "Profile not found."}
+          </p>
           <button
             onClick={handleLogout}
             className="mt-5 rounded-full bg-teal-700 px-6 py-3 text-white"
@@ -82,18 +249,22 @@ export default function DashboardPage() {
     );
   }
 
+  // PARENT / GUARDIAN DASHBOARD
   if (profile.account_type === "parent") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-teal-50 px-5">
         <div className="max-w-md rounded-3xl bg-white p-8 text-center shadow-lg">
           <div className="text-5xl">👨‍👩‍👧</div>
+
           <h1 className="mt-5 text-2xl font-bold text-slate-900">
             Welcome, {profile.full_name}!
           </h1>
+
           <p className="mt-3 text-slate-500">
             Your Parent / Guardian account is active. The family dashboard
             and child profile management are coming in our next development phase.
           </p>
+
           <button
             onClick={handleLogout}
             className="mt-6 rounded-full bg-teal-700 px-7 py-3 font-semibold text-white"
@@ -105,13 +276,12 @@ export default function DashboardPage() {
     );
   }
 
+  // INDIVIDUAL DASHBOARD
   return (
     <main className="min-h-screen bg-slate-50 text-slate-800">
-
       {/* TOP NAVIGATION */}
       <header className="sticky top-0 z-40 border-b border-slate-100 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-
           <Link href="/" className="text-3xl font-extrabold text-teal-700">
             BakuNa<span className="text-amber-500">!</span>
           </Link>
@@ -126,11 +296,11 @@ export default function DashboardPage() {
               {profile.full_name.charAt(0).toUpperCase()}
             </div>
 
-            <Link 
-            href="/profile"
-            className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+            <Link
+              href="/profile"
+              className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50"
             >
-                My Profile
+              My Profile
             </Link>
 
             <button
@@ -144,7 +314,6 @@ export default function DashboardPage() {
       </header>
 
       <div className="mx-auto max-w-7xl px-6 py-10">
-
         {/* WELCOME */}
         <section className="rounded-3xl bg-gradient-to-r from-teal-800 to-teal-600 p-8 text-white shadow-lg sm:p-10">
           <p className="text-sm font-semibold uppercase tracking-widest text-teal-100">
@@ -173,12 +342,12 @@ export default function DashboardPage() {
           <h2 className="text-2xl font-bold text-slate-900">
             Your Health Overview
           </h2>
+
           <p className="mt-2 text-slate-500">
             Access your personal immunization services.
           </p>
 
           <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-
             {[
               {
                 icon: "📋",
@@ -211,24 +380,26 @@ export default function DashboardPage() {
                 href: "/patients",
               },
             ].map((item) => (
-              <a
+              <Link
                 key={item.title}
                 href={item.href}
                 className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-md"
               >
                 <div className="text-3xl">{item.icon}</div>
+
                 <h3 className="mt-4 font-bold text-slate-900">
                   {item.title}
                 </h3>
+
                 <p className="mt-2 text-sm leading-6 text-slate-500">
                   {item.description}
                 </p>
+
                 <p className="mt-4 text-sm font-semibold text-teal-700">
                   Explore →
                 </p>
-              </a>
+              </Link>
             ))}
-
           </div>
         </section>
 
@@ -239,42 +410,147 @@ export default function DashboardPage() {
               <h2 className="text-2xl font-bold text-slate-900">
                 My Vaccination Records
               </h2>
+
               <p className="mt-2 text-slate-500">
                 Your recorded immunization history.
               </p>
             </div>
-            <span className="rounded-full bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-700">
-              Records not yet connected
+
+            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-semibold text-teal-700">
+              {records.length} {records.length === 1 ? "Record" : "Records"}
             </span>
           </div>
 
-          <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-            <div className="text-5xl">💉</div>
-            <h3 className="mt-4 text-lg font-bold text-slate-800">
-              No vaccination records yet
-            </h3>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-              Your vaccination history will appear here once records
-              have been added and verified by an authorized healthcare worker.
-            </p>
-          </div>
+          {records.length === 0 ? (
+            <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+              <div className="text-5xl">💉</div>
+
+              <h3 className="mt-4 text-lg font-bold text-slate-800">
+                No vaccination records yet
+              </h3>
+
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+                Your vaccination history will appear here once records
+                have been added and verified by an authorized healthcare worker.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {records.map((record) => (
+                <div
+                  key={record.id}
+                  className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm"
+                >
+                  <h3 className="font-bold text-slate-900">
+                    {record.vaccines?.name ?? "Unknown Vaccine"}
+                  </h3>
+
+                  <div className="mt-3 grid gap-2 text-sm text-slate-500 sm:grid-cols-2">
+                    <p>Dose: {record.dose_number}</p>
+                    <p>Date: {formatDate(record.date_administered)}</p>
+                    <p>
+                      Batch Number: {record.batch_number ?? "Not provided"}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
-        {/* SCHEDULE */}
+        {/* VACCINATION SCHEDULE / APPOINTMENTS */}
         <section id="schedule" className="mt-10 scroll-mt-24">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Vaccination Schedule
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900">
+                Vaccination Schedule
+              </h2>
 
-          <div className="mt-5 rounded-2xl border border-slate-100 bg-white p-8">
-            <div className="text-3xl">📅</div>
-            <h3 className="mt-3 font-bold">Your schedule will appear here</h3>
-            <p className="mt-2 text-sm text-slate-500">
-              Upcoming and overdue vaccinations will be displayed
-              once your records and applicable immunization guidelines
-              are integrated.
-            </p>
+              <p className="mt-2 text-slate-500">
+                View your requested and scheduled vaccination appointments.
+              </p>
+            </div>
+
+            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-semibold text-teal-700">
+              {appointments.length}{" "}
+              {appointments.length === 1 ? "Appointment" : "Appointments"}
+            </span>
           </div>
+
+          {appointments.length === 0 ? (
+            <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+              <div className="text-5xl">📅</div>
+
+              <h3 className="mt-4 text-lg font-bold text-slate-800">
+                No appointments yet
+              </h3>
+
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+                Your vaccination appointments will appear here once you
+                submit a request through BakuNa!
+              </p>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {appointments.map((appointment) => (
+                <div
+                  key={appointment.id}
+                  className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900">
+                        {appointment.vaccines?.name ?? "Unknown Vaccine"}
+                      </h3>
+
+                      <p className="mt-1 text-sm text-slate-500">
+                        {appointment.health_centers?.name ??
+                          "Unknown Health Center"}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`rounded-full px-4 py-2 text-xs font-semibold capitalize ${getStatusStyle(
+                        appointment.status
+                      )}`}
+                    >
+                      {appointment.status}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 text-sm text-slate-600 sm:grid-cols-2">
+                    <div>
+                      <p className="font-semibold text-slate-800">
+                        Appointment Date
+                      </p>
+                      <p className="mt-1">
+                        {formatDate(appointment.appointment_date)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="font-semibold text-slate-800">
+                        Appointment Time
+                      </p>
+                      <p className="mt-1">
+                        {formatTime(appointment.appointment_time)}
+                      </p>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <p className="font-semibold text-slate-800">
+                        Health Center Address
+                      </p>
+                      <p className="mt-1">
+                        {appointment.health_centers?.address ??
+                          "Address not available"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* HEALTH CENTERS */}
@@ -285,7 +561,11 @@ export default function DashboardPage() {
 
           <div className="mt-5 rounded-2xl border border-slate-100 bg-white p-8">
             <div className="text-3xl">🏥</div>
-            <h3 className="mt-3 font-bold">Discover health centers</h3>
+
+            <h3 className="mt-3 font-bold">
+              Discover health centers
+            </h3>
+
             <p className="mt-2 text-sm text-slate-500">
               Participating health centers and reported vaccine availability
               will be displayed here.
@@ -301,7 +581,11 @@ export default function DashboardPage() {
 
           <div className="mt-5 rounded-2xl border border-slate-100 bg-white p-8">
             <div className="text-3xl">📚</div>
-            <h3 className="mt-3 font-bold">Learn about immunization</h3>
+
+            <h3 className="mt-3 font-bold">
+              Learn about immunization
+            </h3>
+
             <p className="mt-2 text-sm text-slate-500">
               Reliable vaccine information and educational resources
               will be available here.
@@ -313,7 +597,6 @@ export default function DashboardPage() {
         <footer className="mt-16 border-t border-slate-200 py-8 text-center text-sm text-slate-500">
           © 2026 BakuNa! Your Vaccination Records. Anytime. Anywhere.
         </footer>
-
       </div>
     </main>
   );
