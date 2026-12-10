@@ -158,7 +158,7 @@ export default function LoginPage() {
             <div className="mt-2 text-right">
               <Link
                 href="/forgot-password"
-                className="text-sm font-semibold text-teal-700 opacity-75 hover:underline"
+                className="text-xs font-semibold text-teal-700 opacity-75 hover:underline"
               >
                 Forgot Password?
               </Link>
