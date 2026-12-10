@@ -1,10 +1,13 @@
-
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+
+const field =
+  "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-800 outline-none focus:border-teal-600";
+const labelStyle = "mb-2 block text-sm font-semibold text-slate-700";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -18,9 +21,20 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
+  const today = new Date().toLocaleDateString("en-CA");
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setMessage("");
+
+    if (
+      dateOfBirth.length !== 10 ||
+      dateOfBirth < "1900-01-01" ||
+      dateOfBirth > today
+    ) {
+      setMessage("Please enter a valid date of birth.");
+      return;
+    }
 
     if (password !== confirmPassword) {
       setMessage("Your passwords do not match.");
@@ -61,9 +75,8 @@ export default function RegisterPage() {
         throw new Error("Unable to create your account. Please try again.");
       }
 
-      // Store the email for the OTP verification page.
+      // Store the email for the OTP verification page
       sessionStorage.setItem("bakuna_verification_email", normalizedEmail);
-
       router.push("/verify-email");
     } catch (error) {
       setMessage(
@@ -87,11 +100,9 @@ export default function RegisterPage() {
           <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
             Create an account
           </p>
-
           <h1 className="mt-2 text-3xl font-bold text-slate-900">
             Join BakuNa!
           </h1>
-
           <p className="mt-3 text-slate-500">
             Create your account to manage your vaccination records and access
             immunization services.
@@ -100,47 +111,54 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Full Name
-            </label>
+            <label htmlFor="fullName" className={labelStyle}>Full Name</label>
             <input
+              id="fullName"
               required
+              type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              type="text"
               placeholder="Enter your full name"
               autoComplete="name"
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
+              className={field}
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Date of Birth
-            </label>
-            <input
-              required
-              value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
-              type="date"
-              max={new Date().toISOString().split("T")[0]}
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
-            />
+            <label htmlFor="dob" className={labelStyle}>Date of Birth</label>
+            <div className="relative">
+              <input
+                id="dob"
+                required
+                type="date"
+                value={dateOfBirth}
+                onChange={(e) => setDateOfBirth(e.target.value)}
+                min="1900-01-01"
+                max={today}
+                className={`peer h-12 w-full appearance-none rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-teal-600 focus:text-slate-800 ${
+                  dateOfBirth ? "text-slate-800" : "text-transparent"
+                }`}
+              />
+              {!dateOfBirth && (
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 peer-focus:hidden">
+                  mm/dd/yyyy
+                </span>
+              )}
+            </div>
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Sex
-            </label>
+            <label htmlFor="sex" className={labelStyle}>Sex</label>
             <select
+              id="sex"
               required
               value={sex}
               onChange={(e) => setSex(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
+              className={`w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-teal-600 ${
+                sex ? "text-slate-800" : "text-slate-400"
+              }`}
             >
-              <option value="" disabled>
-                Select your sex
-              </option>
+              <option value="" disabled>Select your sex</option>
               <option value="Female">Female</option>
               <option value="Male">Male</option>
               <option value="Prefer not to say">Prefer not to say</option>
@@ -148,57 +166,53 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Email Address
-            </label>
+            <label htmlFor="email" className={labelStyle}>Email Address</label>
             <input
+              id="email"
               required
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              type="email"
               placeholder="example@email.com"
               autoComplete="email"
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
+              className={field}
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
-              Password
-            </label>
+            <label htmlFor="password" className={labelStyle}>Password</label>
             <input
+              id="password"
               required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               type="password"
               minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 8 characters"
               autoComplete="new-password"
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
+              className={field}
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-slate-700">
+            <label htmlFor="confirmPassword" className={labelStyle}>
               Confirm Password
             </label>
             <input
+              id="confirmPassword"
               required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
               type="password"
               minLength={8}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm your password"
               autoComplete="new-password"
-              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
+              className={field}
             />
           </div>
 
           {message && (
-            <p
-              role="alert"
-              className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
-            >
+            <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
               {message}
             </p>
           )}
@@ -214,10 +228,7 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-center text-sm text-slate-500">
           Already have an account?{" "}
-          <Link
-            href="/login"
-            className="font-bold text-teal-700 hover:underline"
-          >
+          <Link href="/login" className="font-bold text-teal-700 hover:underline">
             Log In
           </Link>
         </p>
