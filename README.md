@@ -1,36 +1,114 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# bakUna!
 
-## Getting Started
+**A digital platform for accessible vaccination records and immunization
+services.**
 
-First, run the development server:
+BakuNa! is a web application prototype that helps individuals access
+their vaccination information and connect with participating health
+centers. It also provides healthcare workers with tools to manage
+patient information, appointments, and vaccination records.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Features
+
+-   Account registration and login
+-   Personal vaccination-record viewing
+-   Health-center selection
+-   Vaccination appointment requests
+-   Healthcare-worker patient management
+-   Vaccination-record entry for authorized healthcare workers
+-   Administrative views for managing users and health centers
+
+*Some features are still under development as part of the hackathon
+prototype.*
+
+## User Roles
+
+-   **Public users:** Register, choose a preferred health center, view
+    personal vaccination records, and request appointments.
+-   **Healthcare workers:** Access authorized patient records for their
+    assigned health center, review appointments, and record administered
+    vaccinations.
+-   **Administrators:** Manage platform users and participating health
+    centers.
+
+## Built With
+
+-   Next.js
+-   React
+-   TypeScript
+-   Tailwind CSS
+-   Supabase (Authentication and PostgreSQL)
+-   Vercel
+
+## Run Locally
+
+### Requirements
+
+-   Node.js (LTS recommended)
+-   npm
+-   A Supabase project configured for BakuNa!
+
+### 1. Clone the repository
+
+``` bash
+git clone https://github.com/landseas/bakuna.git
+cd bakuna
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Install dependencies
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+``` bash
+npm install
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 3. Configure environment variables
 
-## Learn More
+Create a `.env.local` file in the project root and add your Supabase
+project details:
 
-To learn more about Next.js, take a look at the following resources:
+``` env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Ask the project team for the correct Supabase configuration. Do not
+commit `.env.local` or share secret keys.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 4. Start the development server
 
-## Deploy on Vercel
+``` bash
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Open <http://localhost:3000>.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 5. Check the production build
+
+``` bash
+npm run build
+```
+
+## Demo
+
+Use the demonstration accounts and instructions provided by the project
+team. Access to dashboards and records depends on the account's assigned
+role and permissions.
+
+Please use fictional test data when exploring the prototype. Do not
+enter real patient information.
+
+## Deployment
+
+The application can be deployed to Vercel. Configure the same Supabase
+environment variables in the Vercel project settings, then deploy the
+repository. The deployed domain must also be configured in Supabase
+Authentication's allowed redirect URLs.
+
+## Repository
+
+[github.com/landseas/bakuna](https://github.com/landseas/bakuna)
+
+------------------------------------------------------------------------
+
+**bakUna! --- Making vaccination information and services easier to
+access.**
