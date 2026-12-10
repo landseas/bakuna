@@ -1,6 +1,7 @@
 import {
   distanceInKilometers,
   findIloiloCoordinates,
+  normalizeLocation,
 } from "./iloilo-location";
 
 export const MAX_SEARCH_DISTANCE_KM = 20;
@@ -88,6 +89,21 @@ export const iloiloCityHealthCenters: HealthCenter[] = [
     source: "iloilo-city-directory",
   },
 ];
+
+export function mergeLocatorHealthCenters(
+  registeredCenters: HealthCenter[]
+): HealthCenter[] {
+  const registeredNames = new Set(
+    registeredCenters.map((center) => normalizeLocation(center.name))
+  );
+
+  return [
+    ...registeredCenters,
+    ...iloiloCityHealthCenters.filter(
+      (center) => !registeredNames.has(normalizeLocation(center.name))
+    ),
+  ];
+}
 
 export function findNearbyHealthCenters<T extends HealthCenter>(
   healthCenters: T[],

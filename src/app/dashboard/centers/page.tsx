@@ -12,7 +12,7 @@ import {
 } from "@/lib/iloilo-location";
 import {
   findNearbyHealthCenters,
-  iloiloCityHealthCenters,
+  mergeLocatorHealthCenters,
   MAX_SEARCH_DISTANCE_KM,
   type HealthCenter,
 } from "@/lib/health-centers";
@@ -59,16 +59,7 @@ export default function CentersPage() {
 
         if (centersError) throw centersError;
 
-        const registeredCenters = data ?? [];
-        const registeredNames = new Set(
-          registeredCenters.map((center) => normalizeLocation(center.name))
-        );
-        setCenters([
-          ...registeredCenters,
-          ...iloiloCityHealthCenters.filter(
-            (center) => !registeredNames.has(normalizeLocation(center.name))
-          ),
-        ]);
+        setCenters(mergeLocatorHealthCenters(data ?? []));
       } catch (loadError) {
         setError(
           loadError instanceof Error

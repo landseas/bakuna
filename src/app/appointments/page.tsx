@@ -14,6 +14,7 @@ import {
 import {
   findNearbyHealthCenters,
   iloiloCityHealthCenters,
+  mergeLocatorHealthCenters,
   MAX_SEARCH_DISTANCE_KM,
   type HealthCenter,
 } from "@/lib/health-centers";
@@ -26,8 +27,61 @@ type Vaccine = {
   total_doses: number;
 };
 
+const mockVaccineCatalog: Vaccine[] = [
+  {
+    id: "mock-bcg",
+    name: "BCG",
+    description: null,
+    recommended_age: null,
+    total_doses: 1,
+  },
+  {
+    id: "mock-hepatitis-b",
+    name: "Hepatitis B",
+    description: null,
+    recommended_age: null,
+    total_doses: 3,
+  },
+  {
+    id: "mock-pentavalent",
+    name: "Pentavalent",
+    description: null,
+    recommended_age: null,
+    total_doses: 3,
+  },
+  {
+    id: "mock-opv",
+    name: "Oral Polio Vaccine (OPV)",
+    description: null,
+    recommended_age: null,
+    total_doses: 3,
+  },
+  {
+    id: "mock-pcv",
+    name: "Pneumococcal Conjugate Vaccine (PCV)",
+    description: null,
+    recommended_age: null,
+    total_doses: 3,
+  },
+  {
+    id: "mock-mr",
+    name: "Measles-Rubella (MR)",
+    description: null,
+    recommended_age: null,
+    total_doses: 2,
+  },
+  {
+    id: "mock-hpv",
+    name: "Human Papillomavirus (HPV)",
+    description: null,
+    recommended_age: null,
+    total_doses: 2,
+  },
+];
+
 type AppointmentHealthCenter = HealthCenter & {
   canBookOnline: boolean;
+  mockVaccines: Vaccine[];
 };
 
 function getLocalDate() {
@@ -39,23 +93,22 @@ function getLocalDate() {
   return `${year}-${month}-${day}`;
 }
 
-function getSampleAvailableVaccines(
-  healthCenterId: string,
-  healthCenters: HealthCenter[],
-  vaccines: Vaccine[]
-) {
-  const centerIndex = healthCenters.findIndex(
-    (center) => center.id === healthCenterId
-  );
-  if (centerIndex < 0 || vaccines.length === 0) return [];
+function getRandomMockVaccines(vaccines: Vaccine[]) {
+  const shuffledVaccines = [...(vaccines.length > 0 ? vaccines : mockVaccineCatalog)];
 
-  const availableVaccines = vaccines.filter(
-    (_, vaccineIndex) => (vaccineIndex + centerIndex) % 2 === 0
-  );
+  for (let index = shuffledVaccines.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [shuffledVaccines[index], shuffledVaccines[randomIndex]] = [
+      shuffledVaccines[randomIndex],
+      shuffledVaccines[index],
+    ];
+  }
 
-  return availableVaccines.length > 0
-    ? availableVaccines
-    : [vaccines[centerIndex % vaccines.length]];
+  const sampleSize = Math.min(
+    shuffledVaccines.length,
+    2 + Math.floor(Math.random() * 3)
+  );
+  return shuffledVaccines.slice(0, sampleSize);
 }
 
 export default function BookAppointmentPage() {
@@ -70,10 +123,15 @@ export default function BookAppointmentPage() {
   const [isParent, setIsParent] = useState(false);
   const [patientId, setPatientId] = useState("");
 
-  const [vaccines, setVaccines] = useState<Vaccine[]>([]);
   const [healthCenters, setHealthCenters] = useState<
     AppointmentHealthCenter[]
-  >([]);
+  >(() =>
+    iloiloCityHealthCenters.map((center) => ({
+      ...center,
+      canBookOnline: false,
+      mockVaccines: [],
+    }))
+  );
 
   const [selectedVaccine, setSelectedVaccine] = useState("");
   const [selectedCenter, setSelectedCenter] = useState("");
@@ -94,7 +152,8 @@ export default function BookAppointmentPage() {
     ({ center }) => center.canBookOnline
   );
   const availableVaccines = selectedCenter
-    ? getSampleAvailableVaccines(selectedCenter, healthCenters, vaccines)
+    ? healthCenters.find((center) => center.id === selectedCenter)
+        ?.mockVaccines ?? []
     : [];
 
   useEffect(() => {
@@ -119,6 +178,13 @@ export default function BookAppointmentPage() {
         setHomeAddress(savedAddress);
         setLocationQuery(savedAddress);
         setSearchedLocation(savedAddress);
+        setHealthCenters(
+          iloiloCityHealthCenters.map((center) => ({
+            ...center,
+            canBookOnline: false,
+            mockVaccines: getRandomMockVaccines([]),
+          }))
+        );
 
         // Get the user's account type.
         const { data: profile, error: profileError } = await supabase
@@ -135,6 +201,26 @@ export default function BookAppointmentPage() {
           setIsParent(true);
           return;
         }
+
+        // Load the patient record before optional catalog data so a catalog
+        // failure cannot leave the appointment form without its patient ID.
+        const { data: patient, error: patientError } = await supabase
+          .from("patients")
+          .select("id")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (patientError) {
+          throw new Error("Unable to load your patient profile.");
+        }
+
+        if (!patient) {
+          throw new Error(
+            "Your patient record could not be found. Please contact your health center."
+          );
+        }
+
+        setPatientId(patient.id);
 
         // Load available vaccines and health centers.
         const [vaccineResult, centerResult] = await Promise.all([
@@ -153,49 +239,26 @@ export default function BookAppointmentPage() {
             .order("name"),
         ]);
 
-        if (vaccineResult.error) {
-          throw new Error("Unable to load the vaccine list.");
-        }
+        const registeredCenters = centerResult.data ?? [];
+        const availableVaccines = vaccineResult.data ?? [];
+        const registeredIds = new Set(
+          registeredCenters.map((center) => center.id)
+        );
+        setHealthCenters([
+          ...mergeLocatorHealthCenters(registeredCenters).map((center) => ({
+            ...center,
+            canBookOnline: registeredIds.has(center.id),
+            mockVaccines: getRandomMockVaccines(availableVaccines),
+          })),
+        ]);
 
         if (centerResult.error) {
           throw new Error("Unable to load the health center list.");
         }
 
-        const registeredCenters = centerResult.data ?? [];
-        const registeredNames = new Set(
-          registeredCenters.map((center) => normalizeLocation(center.name))
-        );
-        setVaccines(vaccineResult.data ?? []);
-        setHealthCenters([
-          ...registeredCenters.map((center) => ({
-            ...center,
-            canBookOnline: true,
-          })),
-          ...iloiloCityHealthCenters
-            .filter(
-              (center) => !registeredNames.has(normalizeLocation(center.name))
-            )
-            .map((center) => ({ ...center, canBookOnline: false })),
-        ]);
-
-        // Get the patient's record connected to this account.
-        const { data: patient, error: patientError } = await supabase
-          .from("patients")
-          .select("id")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (patientError) {
-          throw new Error("Unable to load your patient profile.");
+        if (vaccineResult.error) {
+          throw new Error("Unable to load the vaccine list.");
         }
-
-        if (!patient) {
-          throw new Error(
-            "Your patient record could not be found. Please contact your health center."
-          );
-        }
-
-        setPatientId(patient.id);
       } catch (error) {
         setErrorMessage(
           error instanceof Error
@@ -226,7 +289,9 @@ export default function BookAppointmentPage() {
     setSuccessMessage("");
 
     if (!patientId) {
-      setErrorMessage("Your patient profile is not available.");
+      setErrorMessage(
+        "No patient record is linked to your account. Refresh the page, or contact your health center if this continues."
+      );
       return;
     }
 
@@ -252,6 +317,13 @@ export default function BookAppointmentPage() {
     if (!availableVaccines.some((vaccine) => vaccine.id === selectedVaccine)) {
       setErrorMessage(
         "Please choose a vaccine available at the selected health center."
+      );
+      return;
+    }
+
+    if (selectedVaccine.startsWith("mock-")) {
+      setErrorMessage(
+        "Mock vaccine options are for display only and cannot be booked."
       );
       return;
     }
@@ -448,9 +520,6 @@ export default function BookAppointmentPage() {
                   >
                     {center.name} - {center.address} (
                     {distanceKm.toFixed(1)} km)
-                    {!center.canBookOnline
-                      ? " - Locator listing; booking setup needed"
-                      : ""}
                   </option>
                 ))}
               </select>
@@ -469,14 +538,6 @@ export default function BookAppointmentPage() {
                 <p className="mt-2 text-sm text-gray-500">
                   No locator health centers were found within{" "}
                   {MAX_SEARCH_DISTANCE_KM} km. Try another location.
-                </p>
-              ) : nearbyCenters.some(
-                  ({ center }) => !center.canBookOnline
-                ) ? (
-                <p className="mt-2 text-sm text-gray-500">
-                  Locator centers are shown with sample vaccine options. A
-                  center must be registered in Supabase before it can receive
-                  online appointment requests.
                 </p>
               ) : null}
 
@@ -511,17 +572,18 @@ export default function BookAppointmentPage() {
                 ))}
               </select>
 
-              {vaccines.length === 0 ? (
-                <p className="mt-2 text-sm text-gray-500">
-                  No vaccines are currently listed.
-                </p>
-              ) : (
-                <p className="mt-2 text-sm text-gray-500">
-                  Demo availability only: these sample vaccine options are not
-                  live inventory. Please confirm availability with the health
-                  center.
-                </p>
-              )}
+              {selectedCenter &&
+                (availableVaccines.length === 0 ? (
+                  <p className="mt-2 text-sm text-gray-500">
+                    No vaccine options are assigned to this center yet.
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm text-gray-500">
+                    Demo availability only: these sample vaccine options are
+                    not live inventory. Please confirm availability with the
+                    health center.
+                  </p>
+                ))}
             </div>
 
             {/* Date and Time */}
