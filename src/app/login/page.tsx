@@ -127,21 +127,12 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label
+            <label
                 htmlFor="password"
-                className="text-sm font-semibold text-slate-700"
+                className="mb-2 block text-sm font-semibold text-slate-700"
               >
-                Password
-              </label>
-
-              <Link
-                href="/forgot-password"
-                className="text-sm font-semibold text-teal-700 hover:underline"
-              >
-                Forgot Password?
-              </Link>
-            </div>
+              Password
+            </label>
 
             <div className="relative">
               <input
@@ -163,7 +154,15 @@ export default function LoginPage() {
                 {showPassword ? "Hide" : "Show"}
               </button>
             </div>
-          </div>
+
+            <div className="mt-2 text-right">
+              <Link
+                href="/forgot-password"
+                className="text-sm font-semibold text-teal-700 opacity-75 hover:underline"
+              >
+                Forgot Password?
+              </Link>
+            </div>
 
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
