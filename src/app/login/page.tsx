@@ -38,7 +38,7 @@ export default function LoginPage() {
       // Retrieve the user's profile and role
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
-        .select("account_type, full_name, role")
+        .select("full_name, role")
         .eq("id", data.user.id)
         .single();
 
@@ -61,12 +61,6 @@ export default function LoginPage() {
           "Your account has an invalid role. Please contact the administrator."
         );
       }
-
-      // Save the user's account information
-      sessionStorage.setItem(
-        "bakuna_account_type",
-        profile.account_type
-      );
 
       // Redirect based on the user's role
       router.replace(destination);
@@ -141,9 +135,9 @@ export default function LoginPage() {
 
           <div>
             <label
-                htmlFor="password"
-                className="mb-2 block text-sm font-semibold text-slate-700"
-              >
+              htmlFor="password"
+              className="mb-2 block text-sm font-semibold text-slate-700"
+            >
               Password
             </label>
 

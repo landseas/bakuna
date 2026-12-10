@@ -8,7 +8,6 @@ import { createClient } from "@/lib/supabase/client";
 
 type Profile = {
   full_name: string;
-  account_type: "individual" | "parent";
 };
 
 type VaccinationRecord = {
@@ -41,6 +40,8 @@ export default function DashboardPage() {
   const router = useRouter();
 
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [patientId, setPatientId] = useState("");
+  const [copiedPatientId, setCopiedPatientId] = useState(false);
   const [records, setRecords] = useState<VaccinationRecord[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,9 +69,10 @@ export default function DashboardPage() {
           return;
         }
 
+        // Retrieve the user's profile
         const { data, error: profileError } = await supabase
           .from("profiles")
-          .select("full_name, account_type")
+          .select("full_name")
           .eq("id", user.id)
           .single();
 
@@ -82,13 +84,10 @@ export default function DashboardPage() {
 
         setProfile(data as Profile);
 
-        if (data.account_type === "parent") {
-          return;
-        }
-
+        // Retrieve the user's patient record and Patient ID
         const { data: patient, error: patientError } = await supabase
           .from("patients")
-          .select("id")
+          .select("id, patient_id")
           .eq("user_id", user.id)
           .single();
 
@@ -96,6 +95,11 @@ export default function DashboardPage() {
           throw new Error("Unable to find your patient record.");
         }
 
+        if (!active) return;
+
+        setPatientId(patient.patient_id ?? "");
+
+        // Retrieve vaccination records
         const { data: vaccinationData, error: vaccinationError } =
           await supabase
             .from("vaccination_records")
@@ -117,6 +121,7 @@ export default function DashboardPage() {
           );
         }
 
+        // Retrieve appointments
         const { data: appointmentData, error: appointmentError } =
           await supabase
             .from("appointments")
@@ -167,6 +172,22 @@ export default function DashboardPage() {
       active = false;
     };
   }, [router]);
+
+  // Copy Patient ID
+  async function handleCopyPatientId() {
+    if (!patientId) return;
+
+    try {
+      await navigator.clipboard.writeText(patientId);
+      setCopiedPatientId(true);
+
+      setTimeout(() => {
+        setCopiedPatientId(false);
+      }, 2000);
+    } catch {
+      setError("Unable to copy Patient ID. Please try again.");
+    }
+  }
 
   async function handleLogout() {
     const supabase = createClient();
@@ -303,33 +324,6 @@ export default function DashboardPage() {
     );
   }
 
-  // PARENT / GUARDIAN DASHBOARD
-  if (profile.account_type === "parent") {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-teal-50 px-5">
-        <div className="max-w-md rounded-3xl bg-white p-8 text-center shadow-lg">
-          <div className="text-5xl">👨‍👩‍👧</div>
-
-          <h1 className="mt-5 text-2xl font-bold text-slate-900">
-            Welcome, {profile.full_name}!
-          </h1>
-
-          <p className="mt-3 text-slate-500">
-            Your Parent / Guardian account is active. The family dashboard
-            and child profile management are coming in our next development phase.
-          </p>
-
-          <button
-            onClick={handleLogout}
-            className="mt-6 rounded-full bg-teal-700 px-7 py-3 font-semibold text-white"
-          >
-            Log Out
-          </button>
-        </div>
-      </main>
-    );
-  }
-
   // INDIVIDUAL DASHBOARD
   return (
     <main className="min-h-screen bg-slate-50 text-slate-800">
@@ -341,9 +335,25 @@ export default function DashboardPage() {
           </Link>
 
           <div className="flex items-center gap-4">
-            <div className="hidden text-right sm:block">
+            <div className="text-right">
               <p className="text-sm font-bold">{profile.full_name}</p>
-              <p className="text-xs text-slate-500">Individual Account</p>
+
+              <div className="mt-1 flex items-center justify-end gap-2">
+                <p className="text-xs text-slate-500">
+                  Patient ID: {patientId || "Not assigned"}
+                </p>
+
+                {patientId && (
+                  <button
+                    onClick={handleCopyPatientId}
+                    className="text-xs font-semibold text-teal-700 transition hover:text-teal-900"
+                    title="Copy Patient ID"
+                    aria-label="Copy Patient ID"
+                  >
+                    {copiedPatientId ? "✓ Copied!" : "Copy"}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-100 text-lg font-bold text-teal-800">
@@ -445,7 +455,8 @@ export default function DashboardPage() {
               {
                 icon: "📝",
                 title: "Book an Appointment",
-                description: "Request a vaccination appointment at a health center.",
+                description:
+                  "Request a vaccination appointment at a health center.",
                 href: "/appointments",
               },
             ].map((item) => (
@@ -543,7 +554,9 @@ export default function DashboardPage() {
             <div className="flex items-center gap-3">
               <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-semibold text-teal-700">
                 {appointments.length}{" "}
-                {appointments.length === 1 ? "Appointment" : "Appointments"}
+                {appointments.length === 1
+                  ? "Appointment"
+                  : "Appointments"}
               </span>
 
               <Link
