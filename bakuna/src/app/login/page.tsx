@@ -24,10 +24,10 @@ export default function LoginPage() {
     try {
       const supabase = createClient();
 
-      // Authenticate the user
+      // 1. Authenticate user
       const { data, error: loginError } =
         await supabase.auth.signInWithPassword({
-          email,
+          email: email.trim(),
           password,
         });
 
@@ -35,41 +35,57 @@ export default function LoginPage() {
         throw loginError;
       }
 
-      // Retrieve the user's profile and role
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("full_name, role")
-        .eq("id", data.user.id)
-        .single();
+      // 2. Retrieve user profile and role
+      const { data: profile, error: profileError } =
+        await supabase
+          .from("profiles")
+          .select("full_name, role")
+          .eq("id", data.user.id)
+          .single();
 
       if (profileError) {
         console.error("Profile query failed:", profileError);
-        throw new Error(`Profile query failed: ${profileError.message} (code: ${profileError.code})`);
-      }
 
-      if (!profile) {
-        throw new Error("Your account is authenticated, but no matching profile was found.");
-      }
-
-      // Determine the appropriate dashboard
-      let destination = "/dashboard";
-
-      if (
-        profile.role === "health_worker" ||
-        profile.role === "admin"
-      ) {
-        destination = "/health-worker";
-      } else if (profile.role !== "public") {
         throw new Error(
-          "Your account has an invalid role. Please contact the administrator."
+          `Profile query failed: ${profileError.message}`
         );
       }
 
-      // Redirect based on the user's role
+      if (!profile) {
+        throw new Error(
+          "Your account is authenticated, but no matching profile was found."
+        );
+      }
+
+      // 3. Redirect according to account role
+      let destination = "";
+
+      switch (profile.role) {
+        case "admin":
+          destination = "/admin";
+          break;
+
+        case "health_worker":
+          destination = "/health-worker";
+          break;
+
+        case "public":
+          destination = "/dashboard";
+          break;
+
+        default:
+          throw new Error(
+            "Your account has an unrecognized role. Please contact the administrator."
+          );
+      }
+
+      // 4. Redirect user
       router.replace(destination);
       router.refresh();
 
     } catch (err) {
+      console.error("Login error:", err);
+
       setError(
         err instanceof Error
           ? err.message
@@ -82,7 +98,10 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-50 via-white to-cyan-50 px-5 py-12">
+
       <div className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-8 shadow-xl sm:p-10">
+
+        {/* LOGO */}
         <Link
           href="/"
           className="text-3xl font-extrabold tracking-tight text-teal-700"
@@ -90,6 +109,7 @@ export default function LoginPage() {
           BakuNa<span className="text-amber-500">!</span>
         </Link>
 
+        {/* INTRODUCTION */}
         <div className="mt-9">
           <p className="text-sm font-bold uppercase tracking-widest text-teal-700">
             Welcome Back
@@ -105,7 +125,10 @@ export default function LoginPage() {
           </p>
         </div>
 
+        {/* LOGIN FORM */}
         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+
+          {/* EMAIL */}
           <div>
             <label
               htmlFor="email"
@@ -126,13 +149,23 @@ export default function LoginPage() {
             />
           </div>
 
+          {/* PASSWORD */}
           <div>
-            <label
+            <div className="mb-2 flex items-center justify-between">
+              <label
                 htmlFor="password"
-                className="mb-2 block text-sm font-semibold text-slate-700"
+                className="text-sm font-semibold text-slate-700"
               >
-              Password
-            </label>
+                Password
+              </label>
+
+              <Link
+                href="/forgot-password"
+                className="text-sm font-semibold text-teal-700 hover:underline"
+              >
+                Forgot Password?
+              </Link>
+            </div>
 
             <div className="relative">
               <input
@@ -154,17 +187,9 @@ export default function LoginPage() {
                 {showPassword ? "Hide" : "Show"}
               </button>
             </div>
-
-            <div className="mt-2 text-right">
-              <Link
-                href="/forgot-password"
-                className="text-xs font-semibold text-teal-700 opacity-75 hover:underline"
-              >
-                Forgot Password?
-              </Link>
-            </div>
           </div>
 
+          {/* ERROR */}
           {error && (
             <p
               role="alert"
@@ -174,6 +199,7 @@ export default function LoginPage() {
             </p>
           )}
 
+          {/* SUBMIT */}
           <button
             type="submit"
             disabled={loading}
@@ -181,8 +207,10 @@ export default function LoginPage() {
           >
             {loading ? "Logging in..." : "Log In"}
           </button>
+
         </form>
 
+        {/* REGISTER */}
         <div className="mt-8 text-center">
           <p className="text-sm text-slate-500">
             Don't have an account?{" "}
@@ -195,7 +223,9 @@ export default function LoginPage() {
           </p>
         </div>
 
+        {/* FOOTER */}
         <div className="mt-9 border-t border-slate-100 pt-6 text-center">
+
           <Link
             href="/"
             className="text-sm font-medium text-slate-500 hover:text-teal-700"
@@ -206,7 +236,9 @@ export default function LoginPage() {
           <p className="mt-5 text-xs text-slate-400">
             © 2026 BakuNa! All rights reserved.
           </p>
+
         </div>
+
       </div>
     </main>
   );
