@@ -37,18 +37,43 @@ export default async function proxy(request: NextRequest) {
     "/profile",
     "/patients",
     "/vaccinations",
+    "/staff",
   ];
+
+  const pathname = request.nextUrl.pathname;
 
   const isProtectedRoute = protectedRoutes.some(
     (path) =>
-      request.nextUrl.pathname === path ||
-      request.nextUrl.pathname.startsWith(`${path}/`)
+      pathname === path ||
+      pathname.startsWith(`${path}/`)
   );
+
+  const isStaffRoute =
+    pathname === "/staff" ||
+    pathname.startsWith("/staff/");
 
   // Redirect logged-out users to login
   if (isProtectedRoute && (error || !data?.claims)) {
     const loginUrl = new URL("/login", request.url);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Allow only healthcare workers and admins into staff pages
+  if (isStaffRoute && data?.claims?.sub) {
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", data.claims.sub)
+      .single();
+
+    if (
+      profileError ||
+      !profile ||
+      !["health_worker", "admin"].includes(profile.role)
+    ) {
+      const dashboardUrl = new URL("/dashboard", request.url);
+      return NextResponse.redirect(dashboardUrl);
+    }
   }
 
   return response;
@@ -61,5 +86,6 @@ export const config = {
     "/profile/:path*",
     "/patients/:path*",
     "/vaccinations/:path*",
+    "/staff/:path*",
   ],
 };

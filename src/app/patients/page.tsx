@@ -15,10 +15,12 @@ type Patient = {
   relationship: string | null;
 };
 
+type AccountType = "individual" | "parent";
+
 export default function PatientsPage() {
   const router = useRouter();
 
-  const [accountType, setAccountType] = useState("");
+  const [accountType, setAccountType] = useState<AccountType | "">("");
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,9 +39,10 @@ export default function PatientsPage() {
 
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser();
 
-    if (!user) {
+    if (authError || !user) {
       router.replace("/login");
       return;
     }
@@ -56,19 +59,20 @@ export default function PatientsPage() {
       return;
     }
 
-    setAccountType(profile.account_type);
+    setAccountType(profile.account_type as AccountType);
 
     const { data, error: patientError } = await supabase
       .from("patients")
       .select(
         "id, full_name, date_of_birth, sex, patient_type, relationship"
       )
+      .eq("user_id", user.id)
       .order("created_at", { ascending: true });
 
     if (patientError) {
       setError(patientError.message);
     } else {
-      setPatients(data ?? []);
+      setPatients((data ?? []) as Patient[]);
     }
 
     setLoading(false);
@@ -78,11 +82,20 @@ export default function PatientsPage() {
     loadPatients();
   }, []);
 
-  async function handleAddPatient(e: React.FormEvent<HTMLFormElement>) {
+  async function handleAddPatient(
+    e: React.FormEvent<HTMLFormElement>
+  ) {
     e.preventDefault();
+
     setSaving(true);
     setMessage("");
     setError("");
+
+    if (!fullName.trim()) {
+      setError("Please enter the patient's full name.");
+      setSaving(false);
+      return;
+    }
 
     if (!dateOfBirth) {
       setError("Please enter the patient's date of birth.");
@@ -91,7 +104,9 @@ export default function PatientsPage() {
     }
 
     if (formType === "dependent" && accountType !== "parent") {
-      setError("Only Parent / Guardian accounts can add dependent profiles.");
+      setError(
+        "Only Parent / Guardian accounts can add dependent profiles."
+      );
       setSaving(false);
       return;
     }
@@ -101,6 +116,12 @@ export default function PatientsPage() {
       patients.some((patient) => patient.patient_type === "self")
     ) {
       setError("You already have a personal patient profile.");
+      setSaving(false);
+      return;
+    }
+
+    if (formType === "dependent" && !relationship) {
+      setError("Please select your relationship to the dependent.");
       setSaving(false);
       return;
     }
@@ -121,19 +142,22 @@ export default function PatientsPage() {
       const { error: insertError } = await supabase
         .from("patients")
         .insert({
-          account_owner_id: user.id,
+          user_id: user.id,
           full_name: fullName.trim(),
           date_of_birth: dateOfBirth,
           sex: sex || null,
           patient_type: formType,
-          relationship: formType === "dependent" ? relationship : null,
+          relationship:
+            formType === "dependent" ? relationship : null,
         });
 
-      if (insertError) throw insertError;
+      if (insertError) {
+        throw insertError;
+      }
 
       setMessage(
         formType === "self"
-          ? "Your patient profile was created successfully!"
+          ? "Your personal patient profile was created successfully!"
           : "Dependent profile was added successfully!"
       );
 
@@ -141,10 +165,12 @@ export default function PatientsPage() {
       setDateOfBirth("");
       setSex("");
       setRelationship("");
+      setFormType("self");
 
       await loadPatients();
-
     } catch (err) {
+      console.error("Patient creation error:", err);
+
       setError(
         err instanceof Error
           ? err.message
@@ -190,8 +216,8 @@ export default function PatientsPage() {
           </h1>
 
           <p className="mt-3 text-slate-500">
-            Manage your personal patient information and access
-            vaccination records through BakuNa!
+            Manage your personal information and dependent profiles
+            through BakuNa!
           </p>
         </header>
 
@@ -205,12 +231,12 @@ export default function PatientsPage() {
 
           <p className="mt-1 text-sm text-teal-800">
             {accountType === "parent"
-              ? "You can manage your own patient profile and add dependent profiles for your children."
-              : "You can create and manage your own personal patient profile."}
+              ? "Manage your own patient profile and add dependent profiles for your children."
+              : "Create and manage your own personal patient profile."}
           </p>
         </div>
 
-        {/* EXISTING PATIENTS */}
+        {/* REGISTERED PATIENTS */}
         <section className="mt-10">
           <h2 className="text-xl font-bold text-slate-900">
             Registered Patients
@@ -219,11 +245,13 @@ export default function PatientsPage() {
           {patients.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <div className="text-4xl">👤</div>
+
               <h3 className="mt-3 font-bold text-slate-800">
                 No patient profiles yet
               </h3>
+
               <p className="mt-2 text-sm text-slate-500">
-                Create your personal patient profile to get started.
+                Create a patient profile to get started.
               </p>
             </div>
           ) : (
@@ -243,6 +271,7 @@ export default function PatientsPage() {
                         <h3 className="font-bold text-slate-900">
                           {patient.full_name}
                         </h3>
+
                         <p className="text-xs text-slate-500">
                           {patient.patient_type === "self"
                             ? "Personal Profile"
@@ -261,8 +290,10 @@ export default function PatientsPage() {
                       <strong>Date of Birth:</strong>{" "}
                       {patient.date_of_birth}
                     </p>
+
                     <p>
-                      <strong>Sex:</strong> {patient.sex || "Not specified"}
+                      <strong>Sex:</strong>{" "}
+                      {patient.sex || "Not specified"}
                     </p>
                   </div>
 
@@ -277,7 +308,6 @@ export default function PatientsPage() {
 
         {/* ADD PATIENT FORM */}
         <section className="mt-10 rounded-3xl border border-slate-100 bg-white p-7 shadow-sm sm:p-9">
-
           <h2 className="text-xl font-bold text-slate-900">
             Add Patient Profile
           </h2>
@@ -288,6 +318,7 @@ export default function PatientsPage() {
 
           <form onSubmit={handleAddPatient} className="mt-7 space-y-5">
 
+            {/* PROFILE TYPE */}
             {accountType === "parent" && (
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
@@ -296,9 +327,12 @@ export default function PatientsPage() {
 
                 <select
                   value={formType}
-                  onChange={(e) =>
-                    setFormType(e.target.value as "self" | "dependent")
-                  }
+                  onChange={(e) => {
+                    setFormType(
+                      e.target.value as "self" | "dependent"
+                    );
+                    setRelationship("");
+                  }}
                   className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-800 outline-none focus:border-teal-600"
                 >
                   <option value="self">My Personal Profile</option>
@@ -313,6 +347,7 @@ export default function PatientsPage() {
               </div>
             )}
 
+            {/* FULL NAME */}
             <div>
               <label className="mb-2 block text-sm font-semibold text-slate-700">
                 Patient Full Name
@@ -328,6 +363,7 @@ export default function PatientsPage() {
               />
             </div>
 
+            {/* DATE OF BIRTH */}
             <div>
               <label className="mb-2 block text-sm font-semibold text-slate-700">
                 Date of Birth
@@ -343,6 +379,7 @@ export default function PatientsPage() {
               />
             </div>
 
+            {/* SEX */}
             <div>
               <label className="mb-2 block text-sm font-semibold text-slate-700">
                 Sex
@@ -356,14 +393,17 @@ export default function PatientsPage() {
                 <option value="">Select an option</option>
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
-                <option value="Prefer not to say">Prefer not to say</option>
+                <option value="Prefer not to say">
+                  Prefer not to say
+                </option>
               </select>
             </div>
 
+            {/* RELATIONSHIP */}
             {formType === "dependent" && accountType === "parent" && (
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Relationship to Child
+                  Relationship to Dependent
                 </label>
 
                 <select
@@ -380,18 +420,26 @@ export default function PatientsPage() {
               </div>
             )}
 
+            {/* FEEDBACK */}
             {message && (
-              <p role="status" className="rounded-xl bg-teal-50 p-4 text-sm text-teal-800">
+              <p
+                role="status"
+                className="rounded-xl bg-teal-50 p-4 text-sm text-teal-800"
+              >
                 {message}
               </p>
             )}
 
             {error && (
-              <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+              <p
+                role="alert"
+                className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
+              >
                 {error}
               </p>
             )}
 
+            {/* SUBMIT */}
             <button
               type="submit"
               disabled={

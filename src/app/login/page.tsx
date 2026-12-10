@@ -13,20 +13,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     setLoading(true);
-    setMessage("");
     setError("");
 
     try {
       const supabase = createClient();
 
-      // Authenticate user
+      // Authenticate the user
       const { data, error: loginError } =
         await supabase.auth.signInWithPassword({
           email,
@@ -37,37 +35,42 @@ export default function LoginPage() {
         throw loginError;
       }
 
-      // Retrieve the user's account type
+      // Retrieve the user's profile and role
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
-        .select("account_type, full_name")
+        .select("account_type, full_name, role")
         .eq("id", data.user.id)
         .single();
 
-      if (profileError) {
+      if (profileError || !profile) {
         throw new Error(
           "Your account was authenticated, but your profile could not be loaded."
         );
       }
 
-      setMessage(
-        `Welcome back, ${profile.full_name}! You are logged in as ${
-          profile.account_type === "parent"
-            ? "Parent / Guardian"
-            : "Individual"
-        }.`
-      );
+      // Determine the appropriate dashboard
+      let destination = "/dashboard";
 
-      // Save the account type for the next dashboard step
+      if (
+        profile.role === "health_worker" ||
+        profile.role === "admin"
+      ) {
+        destination = "/staff/dashboard";
+      } else if (profile.role !== "public") {
+        throw new Error(
+          "Your account has an invalid role. Please contact the administrator."
+        );
+      }
+
+      // Save the user's account information
       sessionStorage.setItem(
         "bakuna_account_type",
         profile.account_type
       );
 
-      router.replace("/dashboard");
-      router.refresh()
-
-      // Dashboard routing will be added when we build the dashboards.
+      // Redirect based on the user's role
+      router.replace(destination);
+      router.refresh();
 
     } catch (err) {
       setError(
@@ -75,17 +78,18 @@ export default function LoginPage() {
           ? err.message
           : "Unable to log in. Please try again."
       );
-    } finally {
+
       setLoading(false);
     }
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-50 via-white to-cyan-50 px-5 py-12">
-
       <div className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-8 shadow-xl sm:p-10">
-
-        <Link href="/" className="text-3xl font-extrabold tracking-tight text-teal-700">
+        <Link
+          href="/"
+          className="text-3xl font-extrabold tracking-tight text-teal-700"
+        >
           BakuNa<span className="text-amber-500">!</span>
         </Link>
 
@@ -105,7 +109,6 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
-
           <div>
             <label
               htmlFor="email"
@@ -166,14 +169,11 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+            <p
+              role="alert"
+              className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
+            >
               {error}
-            </p>
-          )}
-
-          {message && (
-            <p role="status" className="rounded-xl bg-teal-50 p-4 text-sm text-teal-800">
-              {message}
             </p>
           )}
 
@@ -184,7 +184,6 @@ export default function LoginPage() {
           >
             {loading ? "Logging in..." : "Log In"}
           </button>
-
         </form>
 
         <div className="mt-8 text-center">
@@ -204,14 +203,13 @@ export default function LoginPage() {
             href="/"
             className="text-sm font-medium text-slate-500 hover:text-teal-700"
           >
-            ← Back to Home
+            Back to Home
           </Link>
 
           <p className="mt-5 text-xs text-slate-400">
             © 2026 BakuNa! All rights reserved.
           </p>
         </div>
-
       </div>
     </main>
   );

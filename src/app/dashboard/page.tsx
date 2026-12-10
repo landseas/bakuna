@@ -35,6 +35,8 @@ type Appointment = {
   } | null;
 };
 
+type AppointmentFilter = "all" | Appointment["status"];
+
 export default function DashboardPage() {
   const router = useRouter();
 
@@ -43,6 +45,11 @@ export default function DashboardPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [cancellingAppointmentId, setCancellingAppointmentId] =
+    useState<string | null>(null);
+  const [appointmentFilter, setAppointmentFilter] =
+    useState<AppointmentFilter>("all");
 
   useEffect(() => {
     let active = true;
@@ -51,7 +58,6 @@ export default function DashboardPage() {
       const supabase = createClient();
 
       try {
-        // Check authenticated user
         const {
           data: { user },
           error: authError,
@@ -62,7 +68,6 @@ export default function DashboardPage() {
           return;
         }
 
-        // Get user profile
         const { data, error: profileError } = await supabase
           .from("profiles")
           .select("full_name, account_type")
@@ -77,12 +82,10 @@ export default function DashboardPage() {
 
         setProfile(data as Profile);
 
-        // Parent accounts do not need a patient record.
         if (data.account_type === "parent") {
           return;
         }
 
-        // Get patient record
         const { data: patient, error: patientError } = await supabase
           .from("patients")
           .select("id")
@@ -93,7 +96,6 @@ export default function DashboardPage() {
           throw new Error("Unable to find your patient record.");
         }
 
-        // Retrieve vaccination records with their vaccine names.
         const { data: vaccinationData, error: vaccinationError } =
           await supabase
             .from("vaccination_records")
@@ -115,7 +117,6 @@ export default function DashboardPage() {
           );
         }
 
-        // Retrieve appointments with vaccine and health center details.
         const { data: appointmentData, error: appointmentError } =
           await supabase
             .from("appointments")
@@ -181,6 +182,55 @@ export default function DashboardPage() {
     router.refresh();
   }
 
+  async function handleCancelAppointment(appointment: Appointment) {
+    const confirmed = window.confirm(
+      "Are you sure you want to cancel this appointment?"
+    );
+
+    if (!confirmed) return;
+
+    setActionError("");
+    setCancellingAppointmentId(appointment.id);
+
+    try {
+      const supabase = createClient();
+
+      const { data, error: cancelError } = await supabase
+        .from("appointments")
+        .update({ status: "cancelled" })
+        .eq("id", appointment.id)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle();
+
+      if (cancelError) {
+        throw new Error(cancelError.message);
+      }
+
+      if (!data) {
+        throw new Error(
+          "This appointment could not be cancelled. It may no longer be pending."
+        );
+      }
+
+      setAppointments((currentAppointments) =>
+        currentAppointments.map((item) =>
+          item.id === appointment.id
+            ? { ...item, status: "cancelled" }
+            : item
+        )
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to cancel appointment. Please try again."
+      );
+    } finally {
+      setCancellingAppointmentId(null);
+    }
+  }
+
   function formatDate(date: string) {
     return new Date(`${date}T00:00:00`).toLocaleDateString("en-PH", {
       year: "numeric",
@@ -205,21 +255,25 @@ export default function DashboardPage() {
     switch (status) {
       case "pending":
         return "bg-amber-50 text-amber-700";
-
       case "approved":
         return "bg-teal-50 text-teal-700";
-
       case "completed":
         return "bg-blue-50 text-blue-700";
-
       case "cancelled":
       case "rejected":
         return "bg-red-50 text-red-700";
-
       default:
         return "bg-slate-100 text-slate-600";
     }
   }
+
+  const filteredAppointments = appointments.filter((appointment) => {
+    if (appointmentFilter === "all") {
+      return true;
+    }
+
+    return appointment.status === appointmentFilter;
+  });
 
   if (loading) {
     return (
@@ -329,12 +383,21 @@ export default function DashboardPage() {
             schedule, and discover available vaccination services.
           </p>
 
-          <a
-            href="#records"
-            className="mt-6 inline-block rounded-full bg-white px-6 py-3 font-bold text-teal-800 transition hover:bg-teal-50"
-          >
-            View My Records →
-          </a>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a
+              href="#records"
+              className="rounded-full bg-white px-6 py-3 font-bold text-teal-800 transition hover:bg-teal-50"
+            >
+              View My Records →
+            </a>
+
+            <Link
+              href="/appointments"
+              className="rounded-full bg-amber-400 px-6 py-3 font-bold text-teal-950 transition hover:bg-amber-300"
+            >
+              📅 Book an Appointment →
+            </Link>
+          </div>
         </section>
 
         {/* QUICK ACCESS */}
@@ -347,7 +410,7 @@ export default function DashboardPage() {
             Access your personal immunization services.
           </p>
 
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
                 icon: "📋",
@@ -378,6 +441,12 @@ export default function DashboardPage() {
                 title: "Patient Profiles",
                 description: "Manage your personal patient information.",
                 href: "/patients",
+              },
+              {
+                icon: "📝",
+                title: "Book an Appointment",
+                description: "Request a vaccination appointment at a health center.",
+                href: "/appointments",
               },
             ].map((item) => (
               <Link
@@ -471,11 +540,54 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-semibold text-teal-700">
-              {appointments.length}{" "}
-              {appointments.length === 1 ? "Appointment" : "Appointments"}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="rounded-full bg-teal-50 px-4 py-2 text-xs font-semibold text-teal-700">
+                {appointments.length}{" "}
+                {appointments.length === 1 ? "Appointment" : "Appointments"}
+              </span>
+
+              <Link
+                href="/appointments"
+                className="text-sm font-semibold text-teal-700 hover:text-teal-900"
+              >
+                + Book New
+              </Link>
+            </div>
           </div>
+
+          {actionError && (
+            <p className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+              {actionError}
+            </p>
+          )}
+
+          {/* APPOINTMENT FILTERS */}
+          {appointments.length > 0 && (
+            <div className="mt-5 flex flex-wrap gap-2">
+              {(
+                [
+                  "all",
+                  "pending",
+                  "approved",
+                  "completed",
+                  "cancelled",
+                  "rejected",
+                ] as AppointmentFilter[]
+              ).map((filter) => (
+                <button
+                  key={filter}
+                  onClick={() => setAppointmentFilter(filter)}
+                  className={`rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${
+                    appointmentFilter === filter
+                      ? "bg-teal-700 text-white"
+                      : "border border-slate-200 bg-white text-slate-600 hover:bg-teal-50"
+                  }`}
+                >
+                  {filter === "all" ? "All" : filter}
+                </button>
+              ))}
+            </div>
+          )}
 
           {appointments.length === 0 ? (
             <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -489,10 +601,27 @@ export default function DashboardPage() {
                 Your vaccination appointments will appear here once you
                 submit a request through BakuNa!
               </p>
+
+              <Link
+                href="/appointments"
+                className="mt-5 inline-block rounded-full bg-teal-700 px-6 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
+              >
+                Book an Appointment
+              </Link>
+            </div>
+          ) : filteredAppointments.length === 0 ? (
+            <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+              <p className="font-semibold text-slate-700">
+                No {appointmentFilter} appointments found.
+              </p>
+
+              <p className="mt-2 text-sm text-slate-500">
+                Try selecting another filter.
+              </p>
             </div>
           ) : (
             <div className="mt-5 space-y-4">
-              {appointments.map((appointment) => (
+              {filteredAppointments.map((appointment) => (
                 <div
                   key={appointment.id}
                   className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm"
@@ -547,6 +676,22 @@ export default function DashboardPage() {
                       </p>
                     </div>
                   </div>
+
+                  {appointment.status === "pending" && (
+                    <div className="mt-5 border-t border-slate-100 pt-4">
+                      <button
+                        onClick={() => handleCancelAppointment(appointment)}
+                        disabled={
+                          cancellingAppointmentId === appointment.id
+                        }
+                        className="rounded-full border border-red-200 px-5 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {cancellingAppointmentId === appointment.id
+                          ? "Cancelling..."
+                          : "Cancel Appointment"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
