@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import BrandName from "@/app/components/brand-name";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ForgotPasswordPage() {
@@ -46,7 +47,7 @@ export default function ForgotPasswordPage() {
           href="/"
           className="text-3xl font-extrabold tracking-tight text-teal-700"
         >
-          bakUNA<span className="text-amber-500">!</span>
+          <BrandName />
         </Link>
 
         <div className="mt-9">

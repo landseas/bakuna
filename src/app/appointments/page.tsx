@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import BrandName from "@/app/components/brand-name";
 import { createClient } from "@/lib/supabase/client";
 
 type Vaccine = {
@@ -257,7 +258,7 @@ export default function BookAppointmentPage() {
         {/* Page heading */}
         <div className="mb-8">
           <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-teal-600">
-            BakuNa!
+            <BrandName />
           </p>
           <h1 className="text-3xl font-bold text-gray-900">
             Book an Appointment

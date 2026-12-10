@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import BrandName from "@/app/components/brand-name";
 import { createClient } from "@/lib/supabase/client";
 
 export default function VerifyEmailPage() {
@@ -103,7 +104,7 @@ export default function VerifyEmailPage() {
       <div className="w-full max-w-md rounded-3xl border border-slate-100 bg-white p-8 text-center shadow-xl sm:p-10">
 
         <Link href="/" className="text-3xl font-extrabold text-teal-700">
-          BakuNa<span className="text-amber-500">!</span>
+          <BrandName />
         </Link>
 
         <div className="mt-10">
@@ -128,7 +129,7 @@ export default function VerifyEmailPage() {
           </p>
 
           <p className="mt-4 text-sm text-slate-500">
-            Enter the code below to verify your BakuNa! account.
+            Enter the code below to verify your <BrandName /> account.
           </p>
         </div>
 

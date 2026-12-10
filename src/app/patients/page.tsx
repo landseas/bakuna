@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import BrandName from "@/app/components/brand-name";
 import { createClient } from "@/lib/supabase/client";
 
 type Patient = {
@@ -144,7 +145,7 @@ export default function PatientsPage() {
           </h1>
 
           <p className="mt-3 text-slate-500">
-            View your personal information and unique BakuNa! Patient ID.
+            View your personal information and unique <BrandName /> Patient ID.
           </p>
         </header>
 
@@ -187,7 +188,7 @@ export default function PatientsPage() {
             {/* PATIENT ID */}
             <div className="mt-7 rounded-2xl bg-teal-50 p-6">
               <p className="text-xs font-bold uppercase tracking-widest text-teal-700">
-                Your BakuNa! Patient ID
+                Your <BrandName /> Patient ID
               </p>
 
               <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -307,7 +308,7 @@ export default function PatientsPage() {
 
         {/* FOOTER */}
         <footer className="py-10 text-center text-xs text-slate-400">
-          © 2026 BakuNa! All rights reserved.
+          © 2026 <BrandName /> All rights reserved.
         </footer>
 
       </div>

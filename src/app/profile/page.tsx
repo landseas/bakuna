@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import BrandName from "@/app/components/brand-name";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ProfilePage() {
@@ -296,7 +297,7 @@ export default function ProfilePage() {
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-400">
-          © 2026 BakuNa! All rights reserved.
+          © 2026 <BrandName /> All rights reserved.
         </p>
 
       </div>

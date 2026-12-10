@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import BrandName from "@/app/components/brand-name";
 import { createClient } from "@/lib/supabase/client";
 
 type Patient = {
@@ -344,7 +345,7 @@ export default function VaccinationsPage() {
         </section>
 
         <footer className="mt-16 py-8 text-center text-xs text-slate-400">
-          © 2026 BakuNa! All rights reserved.
+          © 2026 <BrandName /> All rights reserved.
         </footer>
 
       </div>

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import BrandName from "@/app/components/brand-name";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -93,7 +94,7 @@ export default function LoginPage() {
             href="/"
             className="text-3xl font-extrabold tracking-tight text-teal-700"
           >
-            bakUNA<span className="text-amber-500">!</span>
+            <BrandName />
           </Link>
         </div>
 
@@ -103,7 +104,7 @@ export default function LoginPage() {
           </p>
 
           <h1 className="mt-2 text-3xl font-extrabold text-slate-900">
-            Log in to BakuNa!
+            Log in to <BrandName />
           </h1>
 
           <p className="mt-3 leading-6 text-slate-500">
@@ -204,7 +205,7 @@ export default function LoginPage() {
 
         <div className="mt-9 border-t border-slate-100 pt-6 text-center">
           <p className="text-xs text-slate-400">
-            © 2026 BakuNa! All rights reserved.
+            © 2026 <BrandName /> All rights reserved.
           </p>
         </div>
       </div>

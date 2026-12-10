@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import BrandName from "@/app/components/brand-name";
 import { createClient } from "@/lib/supabase/client";
 
 const field =
@@ -93,7 +94,7 @@ export default function RegisterPage() {
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-50 to-white px-5 py-12">
       <div className="w-full max-w-xl rounded-3xl border border-slate-100 bg-white p-8 shadow-xl sm:p-10">
         <Link href="/" className="text-3xl font-extrabold text-teal-700">
-          BakuNa<span className="text-amber-500">!</span>
+          <BrandName />
         </Link>
 
         <div className="mt-8">
@@ -101,7 +102,7 @@ export default function RegisterPage() {
             Create an account
           </p>
           <h1 className="mt-2 text-3xl font-bold text-slate-900">
-            Join BakuNa!
+            Join <BrandName />
           </h1>
           <p className="mt-3 text-slate-500">
             Create your account to manage your vaccination records and access
