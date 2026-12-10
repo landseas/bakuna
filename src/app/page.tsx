@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import LandingNavigation from "@/app/components/landing-navigation";
 
 const features = [
   {
@@ -70,15 +71,10 @@ export default function Home() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
 
           <Link href="/" className="text-3xl font-extrabold tracking-tight text-teal-700">
-            BakuNa<span className="text-amber-500">!</span>
+            bakUNA<span className="text-amber-500">!</span>
           </Link>
 
-          <div className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-            <a href="#home" className="hover:text-teal-700">Home</a>
-            <a href="#about" className="hover:text-teal-700">About</a>
-            <a href="#features" className="hover:text-teal-700">Features</a>
-            <a href="#users" className="hover:text-teal-700">Who We Serve</a>
-          </div>
+          <LandingNavigation />
 
           <div className="flex items-center gap-3">
             <Link
@@ -121,7 +117,7 @@ export default function Home() {
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600">
               Your vaccination records, schedules, and access to free
               immunization services — all in one convenient digital platform.
-              Take control of your health with BakuNa!
+              Take control of your health with bakUNA!
             </p>
 
             <div className="mt-9 flex flex-wrap gap-4">
@@ -171,7 +167,7 @@ export default function Home() {
                     💉
                   </div>
                   <div>
-                    <p className="font-bold text-teal-900">
+                    <p className="text-base font-bold text-teal-900">
                       Vaccination Records
                     </p>
                     <p className="mt-1 text-sm text-teal-700">
@@ -184,7 +180,7 @@ export default function Home() {
               <div className="mt-4 grid grid-cols-2 gap-4">
                 <div className="rounded-2xl bg-slate-50 p-5">
                   <span className="text-2xl">📅</span>
-                  <p className="mt-3 font-bold text-slate-800">
+                  <p className="mt-3 text-base font-bold text-slate-800">
                     Vaccine Schedules
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
@@ -194,7 +190,7 @@ export default function Home() {
 
                 <div className="rounded-2xl bg-slate-50 p-5">
                   <span className="text-2xl">🏥</span>
-                  <p className="mt-3 font-bold text-slate-800">
+                  <p className="mt-3 text-base font-bold text-slate-800">
                     Health Centers
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
@@ -224,11 +220,11 @@ export default function Home() {
       </section>
 
       {/* ABOUT SECTION */}
-      <section id="about" className="px-6 py-24">
+      <section id="about" className="bg-teal-50/60 px-6 py-24">
         <div className="mx-auto max-w-4xl text-center">
 
           <p className="font-bold uppercase tracking-[0.2em] text-teal-700">
-            About BakuNa!
+            About bakUNA!
           </p>
 
           <h2 className="mt-4 text-4xl font-extrabold text-slate-900">
@@ -236,7 +232,7 @@ export default function Home() {
           </h2>
 
           <p className="mt-7 text-lg leading-8 text-slate-600">
-            BakuNa! is a web-based vaccination management system designed
+            bakUNA! is a web-based vaccination management system designed
             to connect individuals, families, and healthcare facilities
             through a centralized digital database. By improving access
             to vaccination records and information about free immunization
@@ -264,7 +260,7 @@ export default function Home() {
             <p className="mx-auto mt-5 max-w-2xl text-slate-500">
               Whether you are managing your own health records,
               caring for your children, or providing healthcare services,
-              BakuNa! helps make immunization management easier.
+              bakUNA! helps make immunization management easier.
             </p>
           </div>
 
@@ -367,7 +363,7 @@ export default function Home() {
 
           <div>
             <h2 className="text-2xl font-extrabold text-teal-700">
-              BakuNa!
+              bakUNA!
             </h2>
             <p className="mt-2 text-sm text-slate-500">
               Your Vaccination Records. Anytime. Anywhere.
@@ -375,7 +371,7 @@ export default function Home() {
           </div>
 
           <p className="text-sm text-slate-500">
-            © 2026 BakuNa! All rights reserved.
+            © 2026 bakUNA! All rights reserved.
           </p>
 
         </div>
