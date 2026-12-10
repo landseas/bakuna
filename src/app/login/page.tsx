@@ -163,6 +163,7 @@ export default function LoginPage() {
                 Forgot Password?
               </Link>
             </div>
+          </div>
 
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
